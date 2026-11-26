@@ -12,9 +12,6 @@ import type { ClashConfig } from "../types/clash";
 export function buildFullConfig(flags: FeatureFlags): ClashConfig {
     return {
         "mixed-port": 7890,
-        "redir-port": 7892,
-        "tproxy-port": 7893,
-        "routing-mark": 7894,
         "allow-lan": true,
         "bind-address": "*",
         ipv6: flags.ipv6Enabled,

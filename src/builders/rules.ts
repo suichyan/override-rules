@@ -49,7 +49,6 @@ export function buildRules({ quicEnabled, hasTailscale }: BuildRulesInput): stri
         `GEOSITE,bahamut,${PROXY_GROUPS.BAHAMUT}`,
         `GEOSITE,pikpak,${PROXY_GROUPS.PIKPAK}`,
         `GEOSITE,twitter,${PROXY_GROUPS.TWITTER}`,
-        ruleSet("Weibo", PROXY_GROUPS.WEIBO),
         ruleSet("EHentai", PROXY_GROUPS.EHENTAI),
         ruleSet("TikTok", PROXY_GROUPS.TIKTOK),
         ruleSet("SteamFix", "DIRECT"),

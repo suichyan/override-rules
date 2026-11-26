@@ -148,12 +148,6 @@ export const serviceGroups: ServiceGroupDef[] = [
         proxies: (ctx) => ctx.lists.defaultProxies,
     },
     {
-        name: PROXY_GROUPS.WEIBO,
-        icon: ICONS.weibo,
-        includeAll: true,
-        proxies: (ctx) => ctx.lists.defaultProxiesDirect,
-    },
-    {
         name: PROXY_GROUPS.TRUTH_SOCIAL,
         icon: ICONS.truthSocial,
         proxies: (ctx) =>

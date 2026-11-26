@@ -89,14 +89,6 @@ export const ruleSets = {
         url: `${CDN_URL}/gh/powerfullz/override-rules@master/ruleset/AdditionalCDNResources.list`,
         path: "./ruleset/AdditionalCDNResources.list",
     },
-    Weibo: {
-        type: "http",
-        behavior: "classical",
-        format: "text",
-        interval: 86400,
-        url: `${CDN_URL}/gh/powerfullz/override-rules@master/ruleset/Weibo.list`,
-        path: "./ruleset/Weibo.list",
-    },
     GFWList: {
         type: "http",
         behavior: "domain",
