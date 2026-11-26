@@ -5,7 +5,11 @@
  * 作为配置构建阶段唯一的数据来源。
  */
 
-import { countryExcludeRegexMap, countryRegexMap } from "../catalog/countries";
+import {
+    countryExcludeRegexMap,
+    countryRegexMap,
+    highMultiplierExcludeRegex,
+} from "../catalog/countries";
 import { PROXY_GROUPS } from "../catalog/group-names";
 import { LOW_COST_NODE_MATCHER } from "../catalog/low-cost";
 import { getActiveCountryNames } from "./active-countries";
@@ -48,6 +52,7 @@ function collectCountries(nodes: ProxyNode[]): Record<string, ProxyNode[]> {
 
     for (const node of nodes) {
         const name = node.name || "";
+        if (highMultiplierExcludeRegex.test(name)) continue;
 
         for (const [country, regex] of Object.entries(countryRegexMap)) {
             if (!regex.test(name)) continue;

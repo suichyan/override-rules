@@ -151,6 +151,15 @@ export const countriesMeta: Record<string, CountryMeta> = {
     },
 };
 
+/** 大于 1 的倍率数值：1.xx（至少含一位非零小数）、2~9 开头、或 10 及以上。 */
+const GT1_MULTIPLIER = String.raw`(?:1\.\d*[1-9]\d*|[2-9]\d*(?:\.\d+)?|1\d+(?:\.\d+)?)`;
+
+/** 排除倍率 > 1 的高倍率节点（兼容 JS RegExp 与 Mihomo Go RE2）。 */
+export const HIGH_MULTIPLIER_EXCLUDE_PATTERN = String.raw`(?:^|[^\d.])${GT1_MULTIPLIER}\s*(?:[xX×✕✖]|倍)|(?:(?:^|[^A-Za-z\d])[xX]|[×✕✖]|倍率[:：]?\s*)${GT1_MULTIPLIER}|高倍率`;
+
+/** 用于在 JS 归类阶段排除倍率 > 1 节点的正则。 */
+export const highMultiplierExcludeRegex = new RegExp(HIGH_MULTIPLIER_EXCLUDE_PATTERN);
+
 /** 地区名 → 用于匹配节点名称的正则。 */
 export const countryRegexMap: Record<string, RegExp> = Object.fromEntries(
     Object.entries(countriesMeta).map(([country, meta]) => [country, new RegExp(meta.pattern)])

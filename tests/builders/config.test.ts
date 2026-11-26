@@ -6,6 +6,7 @@ import { analyzeNodes } from "../../src/analysis/classify";
 import { buildBaseLists } from "../../src/builders/selectors";
 import { assembleConfig } from "../../src/builders/config";
 import { buildProxyGroups } from "../../src/builders/proxy-groups";
+import { HIGH_MULTIPLIER_EXCLUDE_PATTERN } from "../../src/catalog/countries";
 import { PROXY_GROUPS } from "../../src/catalog/group-names";
 import { ruleSets } from "../../src/catalog/rule-sets";
 import type { ClashConfig } from "../../src/types/clash";
@@ -354,8 +355,12 @@ describe("assembleConfig", () => {
         );
 
         assert.equal(
+            group(result, "香港节点")?.["exclude-filter"],
+            `${HIGH_MULTIPLIER_EXCLUDE_PATTERN}|^(?:美国-Tailscale 低倍率)$`
+        );
+        assert.equal(
             group(result, "美国节点")?.["exclude-filter"],
-            "美属|亚美尼亚|圣多美|普林西比|^(?:美国-Tailscale 低倍率)$"
+            `美属|亚美尼亚|圣多美|普林西比|${HIGH_MULTIPLIER_EXCLUDE_PATTERN}|^(?:美国-Tailscale 低倍率)$`
         );
         assert.equal(
             group(result, PROXY_GROUPS.LOW_COST)?.["exclude-filter"],

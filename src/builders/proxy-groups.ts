@@ -7,7 +7,7 @@
  * - 构造工厂：`domain/proxy-group.ts`
  */
 
-import { countriesMeta } from "../catalog/countries";
+import { countriesMeta, HIGH_MULTIPLIER_EXCLUDE_PATTERN } from "../catalog/countries";
 import { countryGroupName, PROXY_GROUPS } from "../catalog/group-names";
 import { ICONS } from "../catalog/icons";
 import { LOW_COST_NODE_MATCHER } from "../catalog/low-cost";
@@ -107,7 +107,10 @@ function buildRegionGroups(ctx: GroupBuildContext): Array<ProxyGroup | null> {
         const meta = countriesMeta[country];
         if (!meta) return null;
 
-        const excludeFilter = combineExcludeFilters(meta.excludePattern, tailscaleExcludeFilter);
+        const excludeFilter = combineExcludeFilters(
+            combineExcludeFilters(meta.excludePattern, HIGH_MULTIPLIER_EXCLUDE_PATTERN),
+            tailscaleExcludeFilter
+        );
         const nodeSource = flags.regexFilter
             ? {
                   "include-all": true as const,

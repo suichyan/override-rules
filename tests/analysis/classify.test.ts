@@ -124,4 +124,35 @@ describe("analyzeNodes", () => {
         assert.equal(allLanding.regionLayout.mode, "flattened");
         assert.deepEqual(allLanding.regionLayout.flattenedNodes, []);
     });
+
+    it("地区归类排除大于 1 倍的高倍率节点，但保留低倍率、1 倍率及手动选择候选", () => {
+        const nodes: ProxyNode[] = [
+            { name: "香港01" },
+            { name: "香港02 1x" },
+            { name: "香港 1.0x" },
+            { name: "香港 0.2x" },
+            { name: "香港 x1.0" },
+            { name: "香港 1.5x" },
+            { name: "香港 2x" },
+            { name: "香港 10X" },
+            { name: "香港 2倍" },
+            { name: "香港 x2" },
+            { name: "香港 倍率1.2" },
+            { name: "香港 高倍率" },
+            { name: "美国01" },
+            { name: "美国 Phoenix2" },
+            { name: "美国 3.0x" },
+        ];
+        const analyzed = analyzeNodes(nodes, 2);
+
+        assert.deepEqual(
+            analyzed.countryNodes["香港"].map((n) => n.name),
+            ["香港01", "香港02 1x", "香港 1.0x", "香港 0.2x", "香港 x1.0"]
+        );
+        assert.deepEqual(
+            analyzed.countryNodes["美国"].map((n) => n.name),
+            ["美国01", "美国 Phoenix2"]
+        );
+        assert.equal(analyzed.manualNames.length, nodes.length);
+    });
 });
