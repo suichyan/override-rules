@@ -28,10 +28,10 @@ describe("combineExcludeFilters", () => {
         assert.equal(combineExcludeFilters(undefined, "extra"), "extra");
     });
 
-    it("用或运算合并两段规则", () => {
+    it("用或运算合并多段规则并忽略空值", () => {
         assert.equal(
-            combineExcludeFilters("美属|法属", "^(?:Tailscale出口)$"),
-            "美属|法属|^(?:Tailscale出口)$"
+            combineExcludeFilters("美属|法属", undefined, "低倍率", "^(?:Tailscale出口)$"),
+            "美属|法属|低倍率|^(?:Tailscale出口)$"
         );
     });
 });

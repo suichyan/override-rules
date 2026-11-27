@@ -8,6 +8,7 @@ import { assembleConfig } from "../../src/builders/config";
 import { buildProxyGroups } from "../../src/builders/proxy-groups";
 import { HIGH_MULTIPLIER_EXCLUDE_PATTERN } from "../../src/catalog/countries";
 import { PROXY_GROUPS } from "../../src/catalog/group-names";
+import { LOW_COST_EXCLUDE_PATTERN } from "../../src/catalog/low-cost";
 import { ruleSets } from "../../src/catalog/rule-sets";
 import type { ClashConfig } from "../../src/types/clash";
 import type { ProxyGroup } from "../../src/types/proxy";
@@ -67,7 +68,7 @@ describe("assembleConfig", () => {
     it("full=true 时追加完整内核参数", () => {
         const result = run({ full: "true" }, CONFIG);
         assert.equal(result["mixed-port"], 7890);
-        assert.equal(result["external-controller"], ":9999");
+        assert.equal(result["external-controller"], "127.0.0.1:9090");
         assert.equal(result.mode, "rule");
     });
 
@@ -122,6 +123,9 @@ describe("assembleConfig", () => {
             PROXY_GROUPS.MANUAL,
             "DIRECT",
         ]);
+        // 低倍率节点只进入低倍率组，不出现在对应地区组中。
+        assert.deepEqual(group(result, PROXY_GROUPS.LOW_COST)?.proxies, ["香港 0.2x 大流量"]);
+        assert.deepEqual(group(result, "香港节点")?.proxies, ["香港01", "香港02"]);
         // 其他服务组仍保持正常顺序，低倍率组只移动一次。
         assert.deepEqual(group(result, PROXY_GROUPS.GOOGLE)?.proxies, [
             PROXY_GROUPS.SELECT,
@@ -356,11 +360,11 @@ describe("assembleConfig", () => {
 
         assert.equal(
             group(result, "香港节点")?.["exclude-filter"],
-            `${HIGH_MULTIPLIER_EXCLUDE_PATTERN}|^(?:美国-Tailscale 低倍率)$`
+            `${HIGH_MULTIPLIER_EXCLUDE_PATTERN}|${LOW_COST_EXCLUDE_PATTERN}|^(?:美国-Tailscale 低倍率)$`
         );
         assert.equal(
             group(result, "美国节点")?.["exclude-filter"],
-            `美属|亚美尼亚|圣多美|普林西比|${HIGH_MULTIPLIER_EXCLUDE_PATTERN}|^(?:美国-Tailscale 低倍率)$`
+            `美属|亚美尼亚|圣多美|普林西比|${HIGH_MULTIPLIER_EXCLUDE_PATTERN}|${LOW_COST_EXCLUDE_PATTERN}|^(?:美国-Tailscale 低倍率)$`
         );
         assert.equal(
             group(result, PROXY_GROUPS.LOW_COST)?.["exclude-filter"],

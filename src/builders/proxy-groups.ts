@@ -10,7 +10,7 @@
 import { countriesMeta, HIGH_MULTIPLIER_EXCLUDE_PATTERN } from "../catalog/countries";
 import { countryGroupName, PROXY_GROUPS } from "../catalog/group-names";
 import { ICONS } from "../catalog/icons";
-import { LOW_COST_NODE_MATCHER } from "../catalog/low-cost";
+import { LOW_COST_EXCLUDE_PATTERN, LOW_COST_NODE_MATCHER } from "../catalog/low-cost";
 import { serviceGroups } from "../catalog/service-groups";
 import {
     buildGroupByType,
@@ -108,7 +108,9 @@ function buildRegionGroups(ctx: GroupBuildContext): Array<ProxyGroup | null> {
         if (!meta) return null;
 
         const excludeFilter = combineExcludeFilters(
-            combineExcludeFilters(meta.excludePattern, HIGH_MULTIPLIER_EXCLUDE_PATTERN),
+            meta.excludePattern,
+            HIGH_MULTIPLIER_EXCLUDE_PATTERN,
+            LOW_COST_EXCLUDE_PATTERN,
             tailscaleExcludeFilter
         );
         const nodeSource = flags.regexFilter

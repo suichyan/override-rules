@@ -52,7 +52,9 @@ function collectCountries(nodes: ProxyNode[]): Record<string, ProxyNode[]> {
 
     for (const node of nodes) {
         const name = node.name || "";
-        if (highMultiplierExcludeRegex.test(name)) continue;
+        if (highMultiplierExcludeRegex.test(name) || LOW_COST_NODE_MATCHER.regex.test(name)) {
+            continue;
+        }
 
         for (const [country, regex] of Object.entries(countryRegexMap)) {
             if (!regex.test(name)) continue;

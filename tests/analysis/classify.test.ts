@@ -27,7 +27,7 @@ describe("analyzeNodes", () => {
 
     it("链式代理激活时地区分类只扫描非落地节点", () => {
         assert.deepEqual(Object.keys(result.countryNodes).sort(), ["台湾", "香港"]);
-        assert.equal(result.countryNodes["香港"].length, 3);
+        assert.equal(result.countryNodes["香港"].length, 2);
     });
 
     it("按阈值过滤并排序地区名", () => {
@@ -125,12 +125,15 @@ describe("analyzeNodes", () => {
         assert.deepEqual(allLanding.regionLayout.flattenedNodes, []);
     });
 
-    it("地区归类排除大于 1 倍的高倍率节点，但保留低倍率、1 倍率及手动选择候选", () => {
+    it("地区归类排除高倍率与低倍率节点，但保留 1 倍率节点，低倍率仍进入低倍率组与手动选择", () => {
         const nodes: ProxyNode[] = [
             { name: "香港01" },
             { name: "香港02 1x" },
             { name: "香港 1.0x" },
             { name: "香港 0.2x" },
+            { name: "香港 低倍率" },
+            { name: "香港 省流" },
+            { name: "香港 实验性" },
             { name: "香港 x1.0" },
             { name: "香港 1.5x" },
             { name: "香港 2x" },
@@ -147,7 +150,11 @@ describe("analyzeNodes", () => {
 
         assert.deepEqual(
             analyzed.countryNodes["香港"].map((n) => n.name),
-            ["香港01", "香港02 1x", "香港 1.0x", "香港 0.2x", "香港 x1.0"]
+            ["香港01", "香港02 1x", "香港 1.0x", "香港 x1.0"]
+        );
+        assert.deepEqual(
+            analyzed.lowCostNodes.map((n) => n.name),
+            ["香港 0.2x", "香港 低倍率", "香港 省流", "香港 实验性"]
         );
         assert.deepEqual(
             analyzed.countryNodes["美国"].map((n) => n.name),

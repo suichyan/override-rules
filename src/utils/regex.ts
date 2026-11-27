@@ -38,16 +38,10 @@ export function buildNodeExcludeFilter(nodes: ProxyNode[]): string | undefined {
 }
 
 /**
- * 合并两段 `exclude-filter`。
- * @param base - 已有过滤规则（如地区误匹配正则）
- * @param extra - 追加的过滤规则
+ * 合并多段 `exclude-filter`，自动忽略空值。
+ * @param filters - 待合并的过滤规则（如地区误匹配、高低倍率排除、节点名排除）
  */
-export function combineExcludeFilters(
-    base: string | undefined,
-    extra: string | undefined
-): string | undefined {
-    if (!base) return extra;
-    if (!extra) return base;
-
-    return `${base}|${extra}`;
+export function combineExcludeFilters(...filters: Array<string | undefined>): string | undefined {
+    const active = filters.filter(Boolean);
+    return active.length > 0 ? active.join("|") : undefined;
 }
