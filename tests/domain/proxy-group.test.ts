@@ -29,6 +29,8 @@ describe("buildGroupByType", () => {
             nodeSource: { proxies: ["a"] },
         });
         assert.equal(group.type, "url-test");
+        assert.equal(group.type === "url-test" && group.interval, 300);
+        assert.equal(group.type === "url-test" && group.lazy, true);
         // 键顺序决定了 YAML 输出顺序，必须稳定
         assert.deepEqual(Object.keys(group), [
             "name",
@@ -37,6 +39,7 @@ describe("buildGroupByType", () => {
             "url",
             "interval",
             "tolerance",
+            "lazy",
             "proxies",
         ]);
     });
@@ -50,6 +53,8 @@ describe("buildGroupByType", () => {
         });
         assert.equal(group.type, "load-balance");
         assert.equal(group.type === "load-balance" && group.strategy, "sticky-sessions");
+        assert.equal(group.type === "load-balance" && group.interval, 300);
+        assert.equal(group.type === "load-balance" && group.lazy, true);
     });
 
     it("groupType=3 生成 smart 组且不含测速字段", () => {
@@ -99,6 +104,7 @@ describe("buildGroupByType", () => {
             "url",
             "interval",
             "tolerance",
+            "lazy",
             "include-all",
             "filter",
             "exclude-filter",
@@ -192,7 +198,10 @@ describe("固定结构代理组", () => {
     });
 
     it("urlTestGroup 键顺序", () => {
-        assert.deepEqual(Object.keys(urlTestGroup("n", "i", ["a"])), [
+        const group = urlTestGroup("n", "i", ["a"]);
+        assert.equal(group.interval, 300);
+        assert.equal(group.lazy, true);
+        assert.deepEqual(Object.keys(group), [
             "name",
             "icon",
             "type",
@@ -200,11 +209,15 @@ describe("固定结构代理组", () => {
             "proxies",
             "interval",
             "tolerance",
+            "lazy",
         ]);
     });
 
     it("fallbackGroup 键顺序", () => {
-        assert.deepEqual(Object.keys(fallbackGroup("n", "i", ["a"])), [
+        const group = fallbackGroup("n", "i", ["a"]);
+        assert.equal(group.interval, 300);
+        assert.equal(group.lazy, true);
+        assert.deepEqual(Object.keys(group), [
             "name",
             "icon",
             "type",
@@ -212,6 +225,7 @@ describe("固定结构代理组", () => {
             "proxies",
             "interval",
             "tolerance",
+            "lazy",
         ]);
     });
 });

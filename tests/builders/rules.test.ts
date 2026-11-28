@@ -2,17 +2,41 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { buildRules } from "../../src/builders/rules";
+import { PROXY_GROUPS } from "../../src/catalog/group-names";
 import { ruleSets } from "../../src/catalog/rule-sets";
 
 describe("buildRules", () => {
-    it("未启用 quic 时插入 UDP 443 拦截规则", () => {
+    it("未启用 quic 时在直连修复后、代理服务前插入 UDP 443 REJECT-DROP 规则", () => {
         const rules = buildRules({ quicEnabled: false, hasTailscale: false });
-        assert.equal(rules[0], "AND,((DST-PORT,443),(NETWORK,UDP)),REJECT");
+        const quicRule = "AND,((DST-PORT,443),(NETWORK,UDP)),REJECT-DROP";
+        const quicIndex = rules.indexOf(quicRule);
+        const privateIndex = rules.indexOf("GEOIP,private,DIRECT,no-resolve");
+        const microsoftCnIndex = rules.indexOf("GEOSITE,microsoft@cn,DIRECT");
+        const youtubeIndex = rules.indexOf(`GEOSITE,youtube,${PROXY_GROUPS.YOUTUBE}`);
+
+        assert.ok(quicIndex > privateIndex);
+        assert.ok(quicIndex > microsoftCnIndex);
+        assert.ok(quicIndex < youtubeIndex);
+    });
+
+    it("isStash 且未启用 quic 时使用 SCRIPT,quic,REJECT-DROP,no-track", () => {
+        const rules = buildRules({ quicEnabled: false, hasTailscale: false, isStash: true });
+        const scriptQuicIndex = rules.indexOf("SCRIPT,quic,REJECT-DROP,no-track");
+        const microsoftCnIndex = rules.indexOf("GEOSITE,microsoft@cn,DIRECT");
+        const youtubeIndex = rules.indexOf(`GEOSITE,youtube,${PROXY_GROUPS.YOUTUBE}`);
+
+        assert.ok(scriptQuicIndex > microsoftCnIndex);
+        assert.ok(scriptQuicIndex < youtubeIndex);
+        assert.ok(!rules.some((rule) => rule.startsWith("AND,")));
     });
 
     it("启用 quic 时不插入拦截规则", () => {
         const rules = buildRules({ quicEnabled: true, hasTailscale: false });
-        assert.ok(!rules.some((rule) => rule.startsWith("AND,")));
+        assert.ok(!rules.some((rule) => rule.startsWith("AND,") || rule.startsWith("SCRIPT,quic")));
+        const stashRules = buildRules({ quicEnabled: true, hasTailscale: false, isStash: true });
+        assert.ok(
+            !stashRules.some((rule) => rule.startsWith("AND,") || rule.startsWith("SCRIPT,quic"))
+        );
     });
 
     it("Tailscale 存在时生成对应分流规则", () => {
@@ -35,8 +59,14 @@ describe("buildRules", () => {
         }
     });
 
-    it("以 MATCH 收尾", () => {
+    it("使用 GEOSITE,cn 与 geolocation-!cn 替代 GFWList，并以 MATCH 收尾", () => {
         const rules = buildRules({ quicEnabled: true, hasTailscale: false });
-        assert.equal(rules.at(-1), "MATCH,Final");
+        assert.ok(!rules.some((rule) => rule.includes("GFWList")));
+        assert.deepEqual(rules.slice(-4), [
+            "GEOSITE,cn,DIRECT",
+            "GEOSITE,geolocation-!cn,选择代理",
+            "GEOIP,cn,DIRECT",
+            "MATCH,Final",
+        ]);
     });
 });

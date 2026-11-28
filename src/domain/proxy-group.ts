@@ -85,8 +85,9 @@ export function buildGroupByType({
                 icon,
                 type: "url-test",
                 url: SPEEDTEST_URL,
-                interval: 60,
+                interval: 300,
                 tolerance: 20,
+                lazy: true,
                 ...source,
             };
         case 2:
@@ -96,8 +97,9 @@ export function buildGroupByType({
                 type: "load-balance",
                 strategy: "sticky-sessions",
                 url: SPEEDTEST_URL,
-                interval: 60,
+                interval: 300,
                 tolerance: 20,
+                lazy: true,
                 ...source,
             };
         case 3:
@@ -154,8 +156,9 @@ export function urlTestGroup(
         type: "url-test",
         url: SPEEDTEST_URL,
         ...normalizeNodeSource(candidates),
-        interval: 60,
+        interval: 300,
         tolerance: 20,
+        lazy: true,
     };
 }
 
@@ -171,7 +174,8 @@ export function fallbackGroup(
         type: "fallback",
         url: SPEEDTEST_URL,
         ...normalizeNodeSource(candidates),
-        interval: 60,
+        interval: 300,
         tolerance: 20,
+        lazy: true,
     };
 }

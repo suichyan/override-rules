@@ -396,11 +396,16 @@ describe("assembleConfig", () => {
         assert.equal(group(result, PROXY_GROUPS.TAILSCALE)?.hidden, true);
     });
 
-    it("引用同一份规则集与 Geo 数据源", () => {
+    it("引用同一份规则集与 Geo 数据源（非 Stash）", () => {
         const result = run({}, CONFIG);
         assert.equal(result["rule-providers"], ruleSets);
         assert.equal(result["geodata-mode"], true);
+        assert.equal(result["geo-auto-update"], true);
+        assert.equal(result["geo-update-interval"], 24);
         assert.ok(result["geox-url"]?.geoip);
+        assert.ok(result.sniffer);
+        assert.ok(result.tun);
+        assert.equal(result.script, undefined);
     });
 
     it("grouptype=3 / smart 与 Stash UA 将地区组和低倍率组切换为 smart，其他组保持不变", () => {
@@ -428,6 +433,28 @@ describe("assembleConfig", () => {
             assert.equal(group(result, PROXY_GROUPS.FALLBACK)?.type, "fallback");
             assert.equal(group(result, PROXY_GROUPS.SELECT)?.type, "select");
         }
+    });
+
+    it("Stash UA 下精简 Mihomo 专属顶层字段，启用轻量化 UDP DNS 与 SCRIPT QUIC 拦截", () => {
+        const stashOpt = { userAgent: "Stash/5.1.0" };
+        const result = run({ grouptype: "0" }, CONFIG, stashOpt);
+
+        assert.deepEqual(result.script, {
+            shortcuts: { quic: "network == 'udp' and dst_port == 443" },
+        });
+        assert.ok(result.rules?.includes("SCRIPT,quic,REJECT-DROP,no-track"));
+        assert.deepEqual(result.dns?.nameserver, ["223.5.5.5", "119.29.29.29"]);
+        assert.equal("prefer-h3" in (result.dns ?? {}), false);
+        assert.equal("sniffer" in result, false);
+        assert.equal("tun" in result, false);
+        assert.equal("geodata-mode" in result, false);
+        assert.equal("geo-auto-update" in result, false);
+        assert.equal("geo-update-interval" in result, false);
+        assert.equal("geox-url" in result, false);
+
+        const withQuic = run({ quic: "true" }, CONFIG, stashOpt);
+        assert.equal(withQuic.script, undefined);
+        assert.ok(!withQuic.rules?.includes("SCRIPT,quic,REJECT-DROP,no-track"));
     });
 
     it("打包后的脚本在 VM 沙箱中读取全局 $options 的 Stash UA 并强制覆盖为 smart", () => {
@@ -464,5 +491,8 @@ describe("assembleConfig", () => {
         assert.equal(group(result, "美国节点")?.type, "smart");
         assert.equal(group(result, PROXY_GROUPS.LOW_COST)?.type, "smart");
         assert.equal(group(result, PROXY_GROUPS.AUTO)?.type, "url-test");
+        assert.equal(result.script?.shortcuts?.quic, "network == 'udp' and dst_port == 443");
+        assert.deepEqual([...(result.dns?.nameserver ?? [])], ["223.5.5.5", "119.29.29.29"]);
+        assert.equal("sniffer" in result, false);
     });
 });

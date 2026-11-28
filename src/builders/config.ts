@@ -37,6 +37,34 @@ export interface AssembleConfigInput {
     proxyGroups: ProxyGroup[];
 }
 
+/** 为 Stash 客户端在禁用 QUIC 时构造 `script.shortcuts`。 */
+function buildStashScript(flags: FeatureFlags): Partial<ClashConfig> {
+    if (!flags.isStash || flags.quicEnabled) return {};
+    return {
+        script: {
+            shortcuts: {
+                quic: "network == 'udp' and dst_port == 443",
+            },
+        },
+    };
+}
+
+/** 为非 Stash（Mihomo）客户端构造专属运行时顶层字段。 */
+function buildMihomoRuntimeFields(
+    flags: FeatureFlags,
+    hasTailscale: boolean
+): Partial<ClashConfig> {
+    if (flags.isStash) return {};
+    return {
+        sniffer: snifferConfig,
+        tun: buildTunConfig(flags.tunEnabled, hasTailscale),
+        "geodata-mode": true,
+        "geo-auto-update": true,
+        "geo-update-interval": 24,
+        "geox-url": geoxUrl,
+    };
+}
+
 /**
  * 将各部分拼装为最终配置。
  *
@@ -53,19 +81,20 @@ export function assembleConfig(
         proxies: config.proxies,
         ...(config.hosts !== undefined && { hosts: config.hosts }),
         ...(flags.fullConfig && buildFullConfig(flags)),
+        ...buildStashScript(flags),
         "proxy-groups": appendGlobalGroup(proxyGroups),
         "rule-providers": ruleSets,
-        rules: buildRules({ quicEnabled: flags.quicEnabled, hasTailscale: nodes.hasTailscale }),
-        sniffer: snifferConfig,
+        rules: buildRules({
+            quicEnabled: flags.quicEnabled,
+            hasTailscale: nodes.hasTailscale,
+            isStash: flags.isStash,
+        }),
         dns: buildDns({
             fakeIPEnabled: flags.fakeIPEnabled,
             ipv6Enabled: flags.ipv6Enabled,
+            isStash: flags.isStash,
             upstreamDns: config.dns,
         }),
-        tun: buildTunConfig(flags.tunEnabled, nodes.hasTailscale),
-        "geodata-mode": true,
-        "geo-auto-update": true,
-        "geo-update-interval": 24,
-        "geox-url": geoxUrl,
+        ...buildMihomoRuntimeFields(flags, nodes.hasTailscale),
     };
 }

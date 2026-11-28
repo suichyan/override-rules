@@ -12,16 +12,28 @@ import { isNotNull } from "../utils/primitives";
 export interface BuildRulesInput {
     quicEnabled: boolean;
     hasTailscale: boolean;
+    /** 是否为 Stash 生成 `SCRIPT,quic,REJECT-DROP,no-track` 规则。 */
+    isStash?: boolean;
 }
 
 /**
  * 构建最终的规则列表。
- * @param input.quicEnabled - 是否允许 QUIC（未启用时插入 UDP:443 拦截规则）
+ * @param input.quicEnabled - 是否允许 QUIC（未启用时在直连规则之后插入 UDP:443 拦截规则）
  * @param input.hasTailscale - 是否存在 Tailscale 节点（决定是否生成 Tailscale 分流规则）
+ * @param input.isStash - 是否为 Stash 客户端模式
  */
-export function buildRules({ quicEnabled, hasTailscale }: BuildRulesInput): string[] {
+export function buildRules({
+    quicEnabled,
+    hasTailscale,
+    isStash = false,
+}: BuildRulesInput): string[] {
+    const quicBlockRule = !quicEnabled
+        ? isStash
+            ? `SCRIPT,quic,REJECT-DROP,no-track`
+            : `AND,((DST-PORT,443),(NETWORK,UDP)),REJECT-DROP`
+        : null;
+
     return [
-        !quicEnabled ? `AND,((DST-PORT,443),(NETWORK,UDP)),REJECT` : null,
         hasTailscale ? `IP-CIDR,100.64.0.0/10,${PROXY_GROUPS.TAILSCALE},no-resolve` : null,
         hasTailscale ? `IP-CIDR,fd7a:115c:a1e0::/48,${PROXY_GROUPS.TAILSCALE},no-resolve` : null,
         hasTailscale ? `DOMAIN-SUFFIX,ts.net,${PROXY_GROUPS.TAILSCALE}` : null,
@@ -29,6 +41,11 @@ export function buildRules({ quicEnabled, hasTailscale }: BuildRulesInput): stri
         ruleSet("ADBlock", PROXY_GROUPS.AD_BLOCK),
         ruleSet("AdditionalFilter", PROXY_GROUPS.AD_BLOCK),
         ruleSet("SogouInput", PROXY_GROUPS.SOGOU_INPUT),
+        ruleSet("SteamFix", "DIRECT"),
+        ruleSet("GoogleFCM", "DIRECT"),
+        `GEOSITE,google-play@cn,DIRECT`,
+        `GEOSITE,microsoft@cn,DIRECT`,
+        quicBlockRule,
         `DOMAIN-SUFFIX,truthsocial.com,${PROXY_GROUPS.TRUTH_SOCIAL}`,
         ruleSet("StaticResources", PROXY_GROUPS.STATIC_RESOURCES),
         ruleSet("CDNResources", PROXY_GROUPS.STATIC_RESOURCES),
@@ -51,14 +68,11 @@ export function buildRules({ quicEnabled, hasTailscale }: BuildRulesInput): stri
         `GEOSITE,twitter,${PROXY_GROUPS.TWITTER}`,
         ruleSet("EHentai", PROXY_GROUPS.EHENTAI),
         ruleSet("TikTok", PROXY_GROUPS.TIKTOK),
-        ruleSet("SteamFix", "DIRECT"),
-        ruleSet("GoogleFCM", "DIRECT"),
-        `GEOSITE,google-play@cn,DIRECT`,
-        `GEOSITE,microsoft@cn,DIRECT`,
         `GEOSITE,apple,${PROXY_GROUPS.APPLE}`,
         `GEOSITE,microsoft,${PROXY_GROUPS.MICROSOFT}`,
         `GEOSITE,google,${PROXY_GROUPS.GOOGLE}`,
-        ruleSet("GFWList", PROXY_GROUPS.SELECT),
+        `GEOSITE,cn,DIRECT`,
+        `GEOSITE,geolocation-!cn,${PROXY_GROUPS.SELECT}`,
         `GEOIP,cn,DIRECT`,
         `MATCH,${PROXY_GROUPS.FINAL}`,
     ].filter(isNotNull);

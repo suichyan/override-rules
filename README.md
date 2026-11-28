@@ -6,8 +6,8 @@
 
 本项目基于 [powerfullz/override-rules](https://github.com/powerfullz/override-rules) 二次定制，面向 **Mihomo（Clash Meta）、Stash 与 Sub-Store** 提供高效、灵活的订阅转换与覆写规则。核心特色如下：
 
-- **Stash 原生 Smart 策略组适配**：通过 Sub-Store 拉取订阅时，检测到 `User-Agent` 为 Stash 会自动将各国家/地区组与「低倍率节点」组强制切换为 Stash 5.1+ 独有的 [Smart 智能策略组](https://stash.wiki/proxy-protocols/smart-group)（`type: smart`），也支持通过 `#grouptype=3` 或 `#grouptype=smart` 手动指定。
-- **精细化分流规则**：集成 [SukkaW/Surge](https://github.com/SukkaW/Surge) 与 [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters) 等优质规则，并针对 AI 服务、Truth Social、E-Hentai、TikTok、加密货币、金融、流媒体与游戏等场景提供专用分流规则。
+* **Stash 原生 Smart 策略组与性能适配**：通过 Sub-Store 拉取订阅时，检测到 `User-Agent` 为 Stash 会自动将各国家/地区组与「低倍率节点」组强制切换为 Stash 5.1+ 独有的 [Smart 智能策略组](https://stash.wiki/proxy-protocols/smart-group)（`type: smart`），并依据 [编写高效的配置文件 – Stash 用户文档](https://stash.wiki/faq/effective-stash) 自动切换轻量化 UDP DNS、`SCRIPT,quic,REJECT-DROP,no-track` QUIC 拦截及精简 Mihomo 专属顶层字段；也支持通过 `#grouptype=3` 或 `#grouptype=smart` 手动指定 `smart` 组。
+* **精细化分流规则**：集成 [SukkaW/Surge](https://github.com/SukkaW/Surge) 与 [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters) 等优质规则，并针对 AI 服务、Truth Social、E-Hentai、TikTok、加密货币、金融、流媒体与游戏等场景提供专用分流规则；尾部采用内置 `GEOSITE,cn` 与 `GEOSITE,geolocation-!cn` 替代外部 `GFWList`，降低内存占用并减少不必要的本地 DNS 解析。
 - **GeoData 自动更新**：默认启用 `geodata-mode`，采用 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) 的 GeoIP/GeoSite/MMDB/ASN 数据源，并配置每 24 小时自动更新（`geo-auto-update`）。
 - **IP 规则防泄露与提速**：IP 类规则默认添加 `no-resolve`，有效减少本地 DNS 解析，提升响应速度与隐私保护。
 - **动态节点分类与倍率隔离**：自动识别节点国家/地区并仅生成实际达标的分组；自动从地区组中排除高倍率（`> 1x` / `高倍率`）与低倍率（`0.0~0.5` / `低倍率` / `省流` / `实验性`）节点，并将低倍率节点单独归入「低倍率节点」组。
@@ -22,14 +22,18 @@ Stash 本身不直接运行 Clash 风格的本地 JS 覆写脚本，推荐配合
    ```text
    https://cdn.jsdelivr.net/gh/suichyan/override-rules/convert.min.js
    ```
-2. 使用 Stash 客户端从 Sub-Store 更新订阅时，脚本会自动读取请求头中的 `User-Agent`：只要识别为 Stash，**各国家/地区代理组与「低倍率节点」组会始终强制输出为 `type: smart`**（覆盖任何显式传入的 `grouptype` 或 `loadbalance` 参数），而「自动选择」与「故障转移」组保持原有测速/容灾结构不变。
+2. 使用 Stash 客户端从 Sub-Store 更新订阅时，脚本会自动读取请求头中的 `User-Agent`：只要识别为 Stash，便会自动启用一整套 Stash 专属优化：
+   - **Smart 智能策略组**：各国家/地区代理组与「低倍率节点」组**始终强制输出为 `type: smart`**（覆盖任何显式传入的 `grouptype` 或 `loadbalance` 参数），「自动选择」与「故障转移」组启用 `lazy: true` 与 `interval: 300` 以节省电量。
+   - **移动端轻量化 DNS**：`nameserver` 与 `proxy-server-nameserver` 自动切换为国内传统 UDP DNS（`223.5.5.5`、`119.29.29.29`），去掉移动端高开销的 DoH 与 `prefer-h3`。
+   - **QUIC 拦截优化**：未开启 `quic=true` 时，在直连修复规则之后插入 `SCRIPT,quic,REJECT-DROP,no-track` 并自动生成 `script.shortcuts.quic`，既不影响国内直连，也能避免连接风暴与请求日志刷屏。
+   - **精简顶层字段**：省略 `sniffer`、`tun`、`geodata-mode`、`geo-auto-update`、`geo-update-interval`、`geox-url` 等仅 Mihomo 使用的字段，贴合 Stash 原生配置规范。
 3. 若不使用动态脚本，也可直接选用静态生成的 `gt-3` 系列 YAML 配置（见下文「关于自动生成的 YAML 格式覆写」）。
 
 > [!NOTE]
 > **Stash 兼容性说明（参考 [Stash 用户文档](https://stash.wiki/)）：**
 > - 本脚本输出的 `type: smart` 智能策略组需要 **Stash 5.1 及以上版本**；`smart` 组通过真实流量进行实时动态调优、按站点独立优化、按网络环境隔离与轻量按需探测，仅包含节点来源字段，不依赖 `url`/`interval`/`tolerance`。
-> - 规则与策略组中使用的 `GEOSITE`、`GEOIP`、`AND` 复合规则、`REJECT-DROP`、`rule-providers`（`yaml`/`text` 格式）、`include-all`/`filter`/`exclude-filter`/`hidden` 以及 DNS 的 `fake-ip` / `proxy-server-nameserver` 等特性均受 Stash 原生支持。
-> - 配置中的 `geodata-mode`、`geox-url`、`geo-auto-update` 以及 `tun`（Stash 使用内置 StashTun）等 Mihomo 专属内核字段在 Stash 中无需额外配置或会被忽略，不影响正常导入使用。
+> - 规则与策略组中使用的 `GEOSITE`、`GEOIP`、`SCRIPT`（`shortcuts`）、`REJECT-DROP`、`no-track`、`rule-providers`（`yaml`/`text` 格式）、`include-all`/`filter`/`exclude-filter`/`hidden` 以及 DNS 的 `fake-ip` / `proxy-server-nameserver` 等特性均受 Stash 原生支持。
+> - 非 Stash UA（或直接使用静态 YAML `gt-3` 配置）时输出中仍保留 `geodata-mode`、`geox-url`、`tun` 等 Mihomo 字段，在 Stash 中导入时会被自动忽略，不影响正常使用。
 
 **Clash Party / Sparkle**
 
@@ -95,7 +99,7 @@ https://raw.githubusercontent.com/suichyan/override-rules/refs/heads/main/conver
 
 ### 关于 DNS 配置与继承的说明
 
-脚本默认使用国内 DoH 解析器（`https://doh.pub/dns-query` 与 `https://dns.alidns.com/dns-query`）作为 `nameserver` 与 `proxy-server-nameserver`，开启 `prefer-h3: true`，并在 `fakeip` 模式下内置常用国内服务与局域网过滤列表。同时会自动从上游订阅继承 `nameserver-policy`、`proxy-server-nameserver-policy` 与 `fake-ip-filter` 字段，在维持统一 DNS 行为的同时保留订阅方定制规则。
+脚本在 Mihomo 环境下默认使用国内 DoH 解析器（`https://doh.pub/dns-query` 与 `https://dns.alidns.com/dns-query`）作为 `nameserver` 与 `proxy-server-nameserver` 并开启 `prefer-h3: true`；在 Sub-Store 检测到 Stash UA 时，则自动切换为国内传统 UDP DNS（`223.5.5.5`、`119.29.29.29`）以降低移动端资源开销与延迟。同时在 `fakeip` 模式下内置常用国内服务与局域网过滤列表，并自动从上游订阅继承 `nameserver-policy`、`proxy-server-nameserver-policy` 与 `fake-ip-filter` 字段。
 
 关于 DNS 泄露测试的常见误解，也可参考上游作者文章：[「关于 DNS 泄露及其相关误解的说明」](https://blog.l3zc.com/2026/05/dns-leak-misunderstanding/)。
 

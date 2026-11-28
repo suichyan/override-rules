@@ -33,7 +33,7 @@ export interface TunConfig {
 export interface DnsConfig {
     enable: boolean;
     ipv6: boolean;
-    "prefer-h3": boolean;
+    "prefer-h3"?: boolean;
     "enhanced-mode": "redir-host" | "fake-ip";
     listen?: string;
     "cache-algorithm"?: "lru" | "arc";
@@ -83,6 +83,10 @@ export interface ClashProfile {
     "store-fake-ip"?: boolean;
 }
 
+export interface StashScriptConfig {
+    shortcuts?: Record<string, string>;
+}
+
 export interface ClashConfig {
     proxies?: ProxyNode[];
     /** Clash 根级 hosts 映射。 */
@@ -93,6 +97,7 @@ export interface ClashConfig {
     dns?: DnsConfig;
     sniffer?: SnifferConfig;
     tun?: TunConfig;
+    script?: StashScriptConfig;
     "geodata-mode"?: boolean;
     "geox-url"?: GeoxUrl;
     "mixed-port"?: number;

@@ -28,6 +28,7 @@ export type GroupType = 0 | 1 | 2 | 3;
 
 /** 解析后的功能开关集合，下游模块无需再关心参数来源或缺失情况。 */
 export interface FeatureFlags {
+    isStash: boolean;
     groupType: GroupType;
     ipv6Enabled: boolean;
     fullConfig: boolean;

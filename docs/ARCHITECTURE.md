@@ -51,7 +51,7 @@ flowchart TD
 | 阶段 | 核心模块 | 职责 |
 |------|----------|------|
 | 输入 | — | 上游订阅传入的代理节点列表 (`config.proxies`)、可继承的 `hosts`/DNS 字段、用户提供的 URL 覆写参数 (`$arguments`) 与 Sub-Store 请求头上下文 (`$options._req.headers`) |
-| 参数解析 | `src/args/` | 将原始字符串参数与 Stash UA 检测结果转换为类型安全的 `FeatureFlags` 对象；默认值集中在 `schema.ts` |
+| 参数解析 | `src/args/` | 将原始字符串参数与 Stash UA 检测结果转换为类型安全的 `FeatureFlags` 对象（含 `isStash` 标志）；默认值集中在 `schema.ts` |
 | 节点分类 | `src/analysis/` | 将节点按落地/非落地、所属国家/地区、低价节点和 Tailscale 类型分类；按阈值提取活跃国家名称 |
 | 配置构建 | `src/builders/` + `src/catalog/` | 先生成基础代理选择列表 (`BaseLists`)，再按声明式目录生成服务组、条件组、国家/地区组和 Tailscale 组 |
 | 最终组装 | `src/main.ts` + `src/builders/config.ts` | 将原始节点、代理组、规则、Rule Provider、DNS、TUN、Geo 数据源及必要的上游字段拼装为最终 `ClashConfig` |
@@ -161,8 +161,7 @@ flowchart TD
 
 - 始终保留上游 `hosts`；
 - 在生成 DNS 配置后，合并上游的 `nameserver-policy`、`proxy-server-nameserver-policy` 和 `fake-ip-filter`；
-- 普通查询使用国内 DoH，代理节点域名使用独立的 DoH 解析器，并通过 `fallback-filter` 按 GeoIP
-  和保留地址判断是否切换到 fallback；
+- **上游 DNS 继承与客户端差异化**：普通 Mihomo 环境使用国内 DoH（`doh.pub`、`dns.alidns.com`）与 `prefer-h3`；检测到 Stash UA（`isStash: true`）时切换为国内 UDP DNS（`223.5.5.5`、`119.29.29.29`），并将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`，同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url` 等 Mihomo 专属顶层字段；
 - 脚本生成的 DNS 核心设置（如增强模式、IPv6 开关和默认 DNS 列表）保持优先级。
 
 这样既能维持脚本的统一 DNS 行为，也能保留订阅提供方针对特定域名的策略。

@@ -7,6 +7,7 @@ import { ARG_DEFAULTS } from "../../src/args/schema";
 describe("buildFeatureFlags", () => {
     it("无参数时使用默认值", () => {
         const flags = buildFeatureFlags({});
+        assert.equal(flags.isStash, false);
         assert.equal(flags.groupType, ARG_DEFAULTS.groupType);
         assert.equal(flags.countryThreshold, ARG_DEFAULTS.countryThreshold);
         assert.equal(flags.fakeIPEnabled, true);
@@ -41,6 +42,7 @@ describe("buildFeatureFlags", () => {
 
     it("检测到 Stash UA 时始终强制覆盖为 smart（3）", () => {
         const stashOpt = { userAgent: "Stash/5.1.0 CFNetwork/1498.700.2 Darwin/23.6.0" };
+        assert.equal(buildFeatureFlags({}, stashOpt).isStash, true);
         assert.equal(buildFeatureFlags({}, stashOpt).groupType, 3);
         assert.equal(buildFeatureFlags({ grouptype: "0" }, stashOpt).groupType, 3);
         assert.equal(buildFeatureFlags({ grouptype: "1" }, stashOpt).groupType, 3);
@@ -50,6 +52,7 @@ describe("buildFeatureFlags", () => {
 
     it("非 Stash UA 不影响原有 grouptype 与 loadbalance 解析", () => {
         const clashOpt = { userAgent: "ClashMeta/1.18.0" };
+        assert.equal(buildFeatureFlags({}, clashOpt).isStash, false);
         assert.equal(buildFeatureFlags({}, clashOpt).groupType, ARG_DEFAULTS.groupType);
         assert.equal(buildFeatureFlags({ grouptype: "0" }, clashOpt).groupType, 0);
         assert.equal(buildFeatureFlags({ loadbalance: "true" }, clashOpt).groupType, 2);

@@ -68,7 +68,6 @@ const FAKE_IP_FILTER = [
     "dl.stream.qqmusic.qq.com",
     "aqqmusic.tc.qq.com",
     "amobile.music.tc.qq.com",
-    "localhost.ptlogin2.qq.com",
     "*.msftconnecttest.com",
     "*.msftncsi.com",
     "*.xiami.com",
@@ -158,23 +157,30 @@ function inheritDnsFields(generated: DnsConfig, upstream?: DnsConfig): DnsConfig
 interface BuildDnsConfigInput {
     mode: "redir-host" | "fake-ip";
     ipv6Enabled: boolean;
+    isStash: boolean;
     fakeIpFilter?: string[];
 }
 
+const STASH_NAMESERVERS = ["223.5.5.5", "119.29.29.29"];
+const MIHOMO_DOH_NAMESERVERS = ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"];
+
 /** 生成脚本控制的核心 DNS 设置。 */
-function buildDnsConfig({ mode, ipv6Enabled, fakeIpFilter }: BuildDnsConfigInput): DnsConfig {
+function buildDnsConfig({
+    mode,
+    ipv6Enabled,
+    isStash,
+    fakeIpFilter,
+}: BuildDnsConfigInput): DnsConfig {
+    const nameserver = isStash ? [...STASH_NAMESERVERS] : [...MIHOMO_DOH_NAMESERVERS];
     const config: DnsConfig = {
         enable: true,
         ipv6: ipv6Enabled,
-        "prefer-h3": true,
+        ...(isStash ? {} : { "prefer-h3": true }),
         "enhanced-mode": mode,
-        "respect-rules": false,
-        "default-nameserver": ["223.5.5.5", "119.29.29.29"],
-        nameserver: ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"],
-        "proxy-server-nameserver": [
-            "https://doh.pub/dns-query",
-            "https://dns.alidns.com/dns-query",
-        ],
+        ...(isStash ? {} : { "respect-rules": false }),
+        "default-nameserver": [...STASH_NAMESERVERS],
+        nameserver,
+        "proxy-server-nameserver": [...nameserver],
     };
     if (fakeIpFilter) {
         config["fake-ip-filter"] = fakeIpFilter;
@@ -186,6 +192,8 @@ function buildDnsConfig({ mode, ipv6Enabled, fakeIpFilter }: BuildDnsConfigInput
 export interface BuildDnsInput {
     fakeIPEnabled: boolean;
     ipv6Enabled: boolean;
+    /** 是否为 Stash 客户端生成轻量化 UDP DNS 配置。 */
+    isStash?: boolean;
     /** 上游订阅提供的 DNS 配置，将按字段规则继承或融合。 */
     upstreamDns?: DnsConfig;
 }
@@ -194,10 +202,15 @@ export interface BuildDnsInput {
  * 根据 fakeIP 与 IPv6 开关生成最终 DNS 配置，并合并上游允许继承的字段。
  * @param input - 详见 `BuildDnsInput`
  */
-export function buildDns({ fakeIPEnabled, ipv6Enabled, upstreamDns }: BuildDnsInput): DnsConfig {
+export function buildDns({
+    fakeIPEnabled,
+    ipv6Enabled,
+    isStash = false,
+    upstreamDns,
+}: BuildDnsInput): DnsConfig {
     const generated = fakeIPEnabled
-        ? buildDnsConfig({ mode: "fake-ip", ipv6Enabled, fakeIpFilter: FAKE_IP_FILTER })
-        : buildDnsConfig({ mode: "redir-host", ipv6Enabled });
+        ? buildDnsConfig({ mode: "fake-ip", ipv6Enabled, isStash, fakeIpFilter: FAKE_IP_FILTER })
+        : buildDnsConfig({ mode: "redir-host", ipv6Enabled, isStash });
 
     return inheritDnsFields(generated, upstreamDns);
 }

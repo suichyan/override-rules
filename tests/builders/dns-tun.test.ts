@@ -5,10 +5,27 @@ import { buildDns } from "../../src/builders/dns";
 import { buildTunConfig } from "../../src/builders/tun";
 
 describe("buildDns", () => {
-    it("fake-ip 模式包含 fake-ip-filter", () => {
+    it("fake-ip 模式包含无重复项的 fake-ip-filter 且默认使用 DoH", () => {
         const dns = buildDns({ fakeIPEnabled: true, ipv6Enabled: false });
+        const filter = dns["fake-ip-filter"] ?? [];
         assert.equal(dns["enhanced-mode"], "fake-ip");
         assert.ok(Array.isArray(dns["fake-ip-filter"]));
+        assert.ok(filter.length > 0);
+        assert.equal(new Set(filter).size, filter.length);
+        assert.equal(dns["prefer-h3"], true);
+        assert.equal(dns["respect-rules"], false);
+        assert.deepEqual(dns.nameserver, [
+            "https://doh.pub/dns-query",
+            "https://dns.alidns.com/dns-query",
+        ]);
+    });
+
+    it("isStash 模式使用国内 UDP DNS 并省略 prefer-h3 与 respect-rules", () => {
+        const dns = buildDns({ fakeIPEnabled: true, ipv6Enabled: false, isStash: true });
+        assert.deepEqual(dns.nameserver, ["223.5.5.5", "119.29.29.29"]);
+        assert.deepEqual(dns["proxy-server-nameserver"], ["223.5.5.5", "119.29.29.29"]);
+        assert.equal("prefer-h3" in dns, false);
+        assert.equal("respect-rules" in dns, false);
         assert.ok((dns["fake-ip-filter"] ?? []).length > 0);
     });
 

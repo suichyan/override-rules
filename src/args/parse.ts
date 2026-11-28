@@ -54,8 +54,8 @@ export function isStashUserAgent(userAgent?: string): boolean {
  * - 仅当 `grouptype` 未指定（或非法）时，才回退到旧参数 `loadbalance`：true→2，false→1；
  * - 两者都不可用时回退为默认值。
  */
-function parseGroupType(args: ScriptArgs, userAgent?: string): GroupType {
-    if (isStashUserAgent(userAgent)) {
+function parseGroupType(args: ScriptArgs, isStash: boolean): GroupType {
+    if (isStash) {
         return 3;
     }
 
@@ -82,8 +82,10 @@ export function buildFeatureFlags(
     args: ScriptArgs,
     options?: BuildFeatureFlagsOptions
 ): FeatureFlags {
+    const isStash = isStashUserAgent(options?.userAgent);
     return {
-        groupType: parseGroupType(args, options?.userAgent),
+        isStash,
+        groupType: parseGroupType(args, isStash),
         ipv6Enabled: parseBool(args.ipv6),
         fullConfig: parseBool(args.full),
         keepAliveEnabled: parseBool(args.keepalive),
