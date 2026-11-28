@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.11.0](https://github.com/powerfullz/override-rules/compare/src-v2.10.2...src-v2.11.0) (2026-11-28)
+
+
+### Chores
+
+- Merge upstream/main (v2.10.2) ([e170098](https://github.com/powerfullz/override-rules/commit/e170098606c56921a78c4d17ed432f990a93f42c))
 ## [2.10.2](https://github.com/powerfullz/override-rules/compare/src-v2.10.1...src-v2.10.2) (2026-11-25)
 
 
@@ -94,6 +100,18 @@
 ## [2.9.2](https://github.com/powerfullz/override-rules/compare/src-v2.9.1...src-v2.9.2) (2026-11-03)
 
 
+### Features
+
+- 精简 Stash 模式下的 DNS 配置与规则提供者，优化性能 ([13bcae9](https://github.com/powerfullz/override-rules/commit/13bcae9869e57649f5487e2e03bae0d3ec617146))
+- 优化 Stash 客户端支持，增强 DNS 配置与代理组处理 ([151b56a](https://github.com/powerfullz/override-rules/commit/151b56af405f3da0fc4863f86538489e4ecacc30))
+- Enhance proxy group handling and user agent detection ([b53d823](https://github.com/powerfullz/override-rules/commit/b53d8234aac7893adb5b05c69de2125e6fe97cf0))
+- 添加低倍率节点排除规则及相关测试 ([a2907ed](https://github.com/powerfullz/override-rules/commit/a2907ed218232303fb0c38b6fc0a4f94207a770a))
+- 添加高倍率节点排除规则及相关测试 ([24897c6](https://github.com/powerfullz/override-rules/commit/24897c6d411c8721f2807999bfae4c012861b3ce))
+- 移除与微博相关的规则和配置 ([159dcd8](https://github.com/powerfullz/override-rules/commit/159dcd897625663a6db9d96f8a979842b55b14c8))
+- 移除 DNS 配置中的 nameserver-policy 选项 ([d685a00](https://github.com/powerfullz/override-rules/commit/d685a001ceb04c42708af1f868be28543acb74df))
+- 添加geoipdata自动更新功能及相关配置选项 ([7f6beca](https://github.com/powerfullz/override-rules/commit/7f6beca4754fda38225952204449cee1fb8abfad))
+
+
 ### Refactoring
 
 - 重构 DNS 构建与上游字段继承 ([9a8e739](https://github.com/powerfullz/override-rules/commit/9a8e7395d4a5eff8b00c68f7a1dd6f46e50af582))
@@ -171,18 +189,37 @@
 ### Features
 
 - 展平不足两个地区的代理组结构 ([e59519d](https://github.com/powerfullz/override-rules/commit/e59519dfe20ccad351a2bd1003a73beb7b542b02))
-## [2.8.0](https://github.com/powerfullz/override-rules/compare/src-v2.7.6...src-v2.8.0) (2026-10-20)
+## [2.8.0](https://github.com/powerfullz/override-rules/compare/src-v2.7.7...src-v2.8.0) (2026-10-20)
 
 
 ### Bug Fixes
 
 - 修复无地区组时 fallback 空 proxies 导致的启动报错 ([0e85728](https://github.com/powerfullz/override-rules/commit/0e857289b9e4e5caa410231d1ba40af1f82477bc))
+- 更新主配置，修改 LAN 访问权限和日志级别，调整 TUN 模式栈类型 ([bc6ffc0](https://github.com/powerfullz/override-rules/commit/bc6ffc06aae6257241a9c2890cc2b3aaa66c0c8f))
 
 
 ### Documentation
 
 - 添加地区组展平优化草案 (issue #64) ([411920e](https://github.com/powerfullz/override-rules/commit/411920e78f895dd74e123db7a0b66c4966134f16))
 - 同步模块化重构后的结构说明 ([22ea62b](https://github.com/powerfullz/override-rules/commit/22ea62bc805dc4341eb7f7e0daee47c52f9153a3))
+
+
+### Features
+
+- 更新配置，禁用严格进程模式并添加地理更新间隔选项 ([0a3205c](https://github.com/powerfullz/override-rules/commit/0a3205c63c68ca6a18cf07053041f1163ad302f6))
+- 在 TUN 配置中添加拥塞控制器选项，支持多种算法 ([a267e91](https://github.com/powerfullz/override-rules/commit/a267e9179412f32d54e3507ba1452364388dad87))
+- 移除 DNS 配置中的 fallback 选项和相关过滤器 ([43723ec](https://github.com/powerfullz/override-rules/commit/43723ec02e4580e949581b2b6b8fc7fb8ba3f1a8))
+- 更新 DNS 配置，支持独立的 DoH 解析器和 fallback 策略，优化 TUN 模式配置 ([886b877](https://github.com/powerfullz/override-rules/commit/886b87796587941bac60ce82b42bd48ed903da0d))
+- 更新流量处理规则，默认直连 BT/P2P 流量并启用严格进程模式 ([0b61ddd](https://github.com/powerfullz/override-rules/commit/0b61dddad2537ff9f25cc7336b2126bfd874b8a8))
+- 在 TUN 配置中添加 auto-route 属性，更新类型定义以支持新功能 ([3ae6f33](https://github.com/powerfullz/override-rules/commit/3ae6f3304167f69322efafc360ca750bc48d4b04))
+- 添加外部 UI 配置，支持从指定 URL 加载 UI 资源 ([f124758](https://github.com/powerfullz/override-rules/commit/f1247586e338d7f71a2129a05179c3ec460bd40b))
+
+
+### Other
+
+- Revert "feat: 更新流量处理规则，默认直连 BT/P2P 流量并启用严格进程模式"
+
+This reverts commit 0b61dddad2537ff9f25cc7336b2126bfd874b8a8. ([e475fd1](https://github.com/powerfullz/override-rules/commit/e475fd1e6619bb8d03e3fd5a74bf9c66e644db48))
 
 
 ### Refactoring
@@ -193,6 +230,20 @@
 ### Testing
 
 - 添加核心逻辑单元测试 ([9902b55](https://github.com/powerfullz/override-rules/commit/9902b55a85edc20a59e15b41bf4cdaf83836b156))
+## [2.7.7](https://github.com/powerfullz/override-rules/compare/src-v2.7.6...src-v2.7.7) (2026-10-17)
+
+
+### Bug Fixes
+
+- 更新 DNS 配置，修改默认名称服务器和回退选项 ([8ca44d7](https://github.com/powerfullz/override-rules/commit/8ca44d7484043c01d6a159a3bb7b8d78960ce919))
+- 更新 FAKE_IP_FILTER 和 skip-domain 列表以修正域名匹配 ([24cb57c](https://github.com/powerfullz/override-rules/commit/24cb57ccb17c7c22b4f724c9ebbeab1f692882c6))
+
+
+### Other
+
+- Remove affiliate sections for FlowerCloud and CNIX
+
+Removed affiliate links and descriptions for FlowerCloud and CNIX from the README. ([01aaa8f](https://github.com/powerfullz/override-rules/commit/01aaa8f0d7f5f477a9c6fe2f84b38da8d0b2a00a))
 ## [2.7.6](https://github.com/powerfullz/override-rules/compare/src-v2.7.5...src-v2.7.6) (2026-09-16)
 
 
