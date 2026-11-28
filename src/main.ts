@@ -1,9 +1,10 @@
 /*!
-powerfullz 的 Substore 订阅转换脚本
-https://github.com/powerfullz/override-rules
+suichyan 的 Mihomo/Stash/Substore 订阅转换脚本（基于 powerfullz/override-rules）
+https://github.com/suichyan/override-rules
 
 支持的传入参数：
-- grouptype: 地区代理组类型（0=select 手动选择, 1=url-test 自动测速, 2=load-balance 负载均衡，默认 1）
+- grouptype: 地区与低倍率代理组类型（0=select 手动选择, 1=url-test 自动测速, 2=load-balance 负载均衡, 3/smart=smart 智能策略组，默认 1）
+  - 当通过 Sub-Store 拉取且检测到 User-Agent 为 Stash 时，始终强制覆盖为 smart（3）
   - 向后兼容：若未传 grouptype 但传了 loadbalance，则 loadbalance=true 映射为 grouptype=2，loadbalance=false 映射为 grouptype=1
 - landing: 自动检测带 `dialer-proxy` 字段的节点，无需用户传参
 - ipv6: 启用 IPv6 支持（默认 false）
@@ -18,15 +19,16 @@ https://github.com/powerfullz/override-rules
 源码位于 `src/`，入口为 `src/main.ts`。
 */
 
-import { buildFeatureFlags } from "./args/parse";
+import { buildFeatureFlags, extractUserAgent } from "./args/parse";
 import { analyzeNodes } from "./analysis/classify";
 import { buildBaseLists } from "./builders/selectors";
 import { assembleConfig } from "./builders/config";
 import { buildProxyGroups } from "./builders/proxy-groups";
-import type { ScriptArgs } from "./types/args";
+import type { ScriptArgs, ScriptOptions } from "./types/args";
 import type { ClashConfig } from "./types/clash";
 
 declare const $arguments: ScriptArgs;
+declare const $options: ScriptOptions;
 
 /** 读取脚本环境传入的参数；未检测到时返回空对象以使用默认值。 */
 function readRawArgs(): ScriptArgs {
@@ -37,18 +39,29 @@ function readRawArgs(): ScriptArgs {
     }
 }
 
+/** 读取 Sub-Store 脚本环境传入的请求上下文；未检测到时返回 undefined。 */
+function readRawOptions(): ScriptOptions | undefined {
+    try {
+        return $options;
+    } catch {
+        return undefined;
+    }
+}
+
 /**
  * 覆写脚本入口。
  *
  * 流程：解析参数 → 节点分类 → 构建候选列表 → 构建代理组 → 组装最终配置。
  * @param config - 上游订阅配置
+ * @param options - Sub-Store 运行时选项（可选，未传时回退读取全局 `$options`）
  */
-function main(config: ClashConfig): ClashConfig {
+function main(config: ClashConfig, options?: ScriptOptions): ClashConfig {
     if (!config.proxies || !Array.isArray(config.proxies)) {
-        throw new Error("[powerfullz 的覆写脚本] 错误：Clash 配置中缺少有效的 proxies 字段");
+        throw new Error("[override-rules] 错误：Clash 配置中缺少有效的 proxies 字段");
     }
 
-    const flags = buildFeatureFlags(readRawArgs());
+    const userAgent = extractUserAgent(options ?? readRawOptions());
+    const flags = buildFeatureFlags(readRawArgs(), { userAgent });
     const nodes = analyzeNodes(config.proxies, flags.countryThreshold);
     const lists = buildBaseLists({
         landing: nodes.landing,

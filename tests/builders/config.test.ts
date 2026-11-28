@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import vm from "node:vm";
+import * as esbuild from "esbuild";
 
-import { buildFeatureFlags } from "../../src/args/parse";
+import { buildFeatureFlags, type BuildFeatureFlagsOptions } from "../../src/args/parse";
 import { analyzeNodes } from "../../src/analysis/classify";
 import { buildBaseLists } from "../../src/builders/selectors";
 import { assembleConfig } from "../../src/builders/config";
@@ -14,8 +16,12 @@ import type { ClashConfig } from "../../src/types/clash";
 import type { ProxyGroup } from "../../src/types/proxy";
 import type { ScriptArgs } from "../../src/types/args";
 
-function run(args: ScriptArgs, config: ClashConfig): ClashConfig {
-    const flags = buildFeatureFlags(args);
+function run(
+    args: ScriptArgs,
+    config: ClashConfig,
+    flagOptions?: BuildFeatureFlagsOptions
+): ClashConfig {
+    const flags = buildFeatureFlags(args, flagOptions);
     const proxies = config.proxies ?? [];
     const nodes = analyzeNodes(proxies, flags.countryThreshold);
     const lists = buildBaseLists({
@@ -395,5 +401,68 @@ describe("assembleConfig", () => {
         assert.equal(result["rule-providers"], ruleSets);
         assert.equal(result["geodata-mode"], true);
         assert.ok(result["geox-url"]?.geoip);
+    });
+
+    it("grouptype=3 / smart 与 Stash UA 将地区组和低倍率组切换为 smart，其他组保持不变", () => {
+        const proxiesConfig: ClashConfig = {
+            proxies: [
+                { name: "香港01" },
+                { name: "香港02" },
+                { name: "美国01" },
+                { name: "美国02" },
+                { name: "香港 0.2x 低倍率" },
+            ],
+        };
+
+        for (const result of [
+            run({ grouptype: "3" }, proxiesConfig),
+            run({ grouptype: "smart" }, proxiesConfig),
+            run({ grouptype: "0" }, proxiesConfig, {
+                userAgent: "Stash/5.1.0 CFNetwork/1498.700.2 Darwin/23.6.0",
+            }),
+        ]) {
+            assert.equal(group(result, "香港节点")?.type, "smart");
+            assert.equal(group(result, "美国节点")?.type, "smart");
+            assert.equal(group(result, PROXY_GROUPS.LOW_COST)?.type, "smart");
+            assert.equal(group(result, PROXY_GROUPS.AUTO)?.type, "url-test");
+            assert.equal(group(result, PROXY_GROUPS.FALLBACK)?.type, "fallback");
+            assert.equal(group(result, PROXY_GROUPS.SELECT)?.type, "select");
+        }
+    });
+
+    it("打包后的脚本在 VM 沙箱中读取全局 $options 的 Stash UA 并强制覆盖为 smart", () => {
+        const bundle = esbuild.buildSync({
+            entryPoints: ["src/main.ts"],
+            bundle: true,
+            write: false,
+            platform: "neutral",
+            format: "iife",
+            target: "ES2025",
+            charset: "utf8",
+        });
+        const code = bundle.outputFiles[0].text;
+        const sandbox: Record<string, unknown> = {
+            $arguments: { grouptype: "0" },
+            $options: { _req: { headers: { "User-Agent": "Stash/5.1.0" } } },
+            console,
+        };
+        vm.createContext(sandbox);
+        vm.runInContext(code, sandbox);
+
+        const mainFn = sandbox.main as (config: ClashConfig) => ClashConfig;
+        const result = mainFn({
+            proxies: [
+                { name: "香港01" },
+                { name: "香港02" },
+                { name: "美国01" },
+                { name: "美国02" },
+                { name: "新加坡 0.2x 低倍率" },
+            ],
+        });
+
+        assert.equal(group(result, "香港节点")?.type, "smart");
+        assert.equal(group(result, "美国节点")?.type, "smart");
+        assert.equal(group(result, PROXY_GROUPS.LOW_COST)?.type, "smart");
+        assert.equal(group(result, PROXY_GROUPS.AUTO)?.type, "url-test");
     });
 });

@@ -52,6 +52,39 @@ describe("buildGroupByType", () => {
         assert.equal(group.type === "load-balance" && group.strategy, "sticky-sessions");
     });
 
+    it("groupType=3 生成 smart 组且不含测速字段", () => {
+        const group = buildGroupByType({
+            name: "香港节点",
+            icon: "icon",
+            groupType: 3,
+            nodeSource: { proxies: ["a"] },
+        });
+        assert.equal(group.type, "smart");
+        assert.deepEqual(Object.keys(group), ["name", "icon", "type", "proxies"]);
+        assert.equal("url" in group, false);
+        assert.equal("interval" in group, false);
+        assert.equal("tolerance" in group, false);
+        assert.equal("strategy" in group, false);
+    });
+
+    it("正则模式下 groupType=3 键顺序稳定", () => {
+        const group = buildGroupByType({
+            name: "香港节点",
+            icon: "icon",
+            groupType: 3,
+            nodeSource: { "include-all": true, filter: "f", "exclude-filter": "e" },
+        });
+        assert.equal(group.type, "smart");
+        assert.deepEqual(Object.keys(group), [
+            "name",
+            "icon",
+            "type",
+            "include-all",
+            "filter",
+            "exclude-filter",
+        ]);
+    });
+
     it("正则模式下的 nodeSource 键顺序稳定", () => {
         const group = buildGroupByType({
             name: "香港节点",
@@ -73,7 +106,7 @@ describe("buildGroupByType", () => {
     });
 
     it("空 nodeSource 回退到 DIRECT", () => {
-        for (const groupType of [0, 1, 2] as const) {
+        for (const groupType of [0, 1, 2, 3] as const) {
             const group = buildGroupByType({
                 name: "香港节点",
                 icon: "icon",

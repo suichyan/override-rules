@@ -1,32 +1,44 @@
-## powerfullz 的 Mihomo/Substore 覆写规则
+## Mihomo / Stash / Sub-Store 覆写规则
 
 ![](img/cover.png)
 
-[![](https://data.jsdelivr.com/v1/package/gh/powerfullz/override-rules/badge?style=rounded)](https://www.jsdelivr.com/package/gh/powerfullz/override-rules)
+[![](https://data.jsdelivr.com/v1/package/gh/suichyan/override-rules/badge?style=rounded)](https://www.jsdelivr.com/package/gh/suichyan/override-rules)
 
-本仓库为 Mihomo/Substore 设计，提供高效、灵活的覆写规则（**不建议用于 Stash**）。核心特色如下：
+本项目基于 [powerfullz/override-rules](https://github.com/powerfullz/override-rules) 二次定制，面向 **Mihomo（Clash Meta）、Stash 与 Sub-Store** 提供高效、灵活的订阅转换与覆写规则。核心特色如下：
 
-* 集成 [SukkaW/Surge](https://github.com/SukkaW/Surge) 与 [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters) 等优质规则，兼容性强，覆盖面广。
-* 针对 Truth Social、E-Hentai、TikTok、加密货币等场景，新增专用分流规则，满足多样化需求。
-* 精简冗余，结构清晰，维护便捷。
-* 深度融合 [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) GeoSite/GeoIP，分流更精准。
-* IP 规则默认添加 `no-resolve`，有效减少本地 DNS 解析，提升速度与隐私。
-* 动态覆写：自动识别节点国家/地区，仅生成实际存在的分组，节点名称实时枚举，配置更智能。
-
-> 本项目为本人自用，欢迎交流建议（Issue/PR）。如无特殊反馈，将优先满足个人需求与体验优化。
-
-[点击访问 Forgejo 上的镜像](https://git.l3zc.com/powerfullz/override-rules)
+- **Stash 原生 Smart 策略组适配**：通过 Sub-Store 拉取订阅时，检测到 `User-Agent` 为 Stash 会自动将各国家/地区组与「低倍率节点」组强制切换为 Stash 5.1+ 独有的 [Smart 智能策略组](https://stash.wiki/proxy-protocols/smart-group)（`type: smart`），也支持通过 `#grouptype=3` 或 `#grouptype=smart` 手动指定。
+- **精细化分流规则**：集成 [SukkaW/Surge](https://github.com/SukkaW/Surge) 与 [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters) 等优质规则，并针对 AI 服务、Truth Social、E-Hentai、TikTok、加密货币、金融、流媒体与游戏等场景提供专用分流规则。
+- **GeoData 自动更新**：默认启用 `geodata-mode`，采用 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) 的 GeoIP/GeoSite/MMDB/ASN 数据源，并配置每 24 小时自动更新（`geo-auto-update`）。
+- **IP 规则防泄露与提速**：IP 类规则默认添加 `no-resolve`，有效减少本地 DNS 解析，提升响应速度与隐私保护。
+- **动态节点分类与倍率隔离**：自动识别节点国家/地区并仅生成实际达标的分组；自动从地区组中排除高倍率（`> 1x` / `高倍率`）与低倍率（`0.0~0.5` / `低倍率` / `省流` / `实验性`）节点，并将低倍率节点单独归入「低倍率节点」组。
 
 ### 使用方法
 
-**Clash Party/Sparkle**
+**Stash（通过 Sub-Store）**
+
+Stash 本身不直接运行 Clash 风格的本地 JS 覆写脚本，推荐配合 **Sub-Store** 的脚本操作使用：
+
+1. 在 Sub-Store 订阅或组合配置中添加「脚本操作」，填入动态覆写脚本链接：
+   ```text
+   https://cdn.jsdelivr.net/gh/suichyan/override-rules/convert.min.js
+   ```
+2. 使用 Stash 客户端从 Sub-Store 更新订阅时，脚本会自动读取请求头中的 `User-Agent`：只要识别为 Stash，**各国家/地区代理组与「低倍率节点」组会始终强制输出为 `type: smart`**（覆盖任何显式传入的 `grouptype` 或 `loadbalance` 参数），而「自动选择」与「故障转移」组保持原有测速/容灾结构不变。
+3. 若不使用动态脚本，也可直接选用静态生成的 `gt-3` 系列 YAML 配置（见下文「关于自动生成的 YAML 格式覆写」）。
+
+> [!NOTE]
+> **Stash 兼容性说明（参考 [Stash 用户文档](https://stash.wiki/)）：**
+> - 本脚本输出的 `type: smart` 智能策略组需要 **Stash 5.1 及以上版本**；`smart` 组通过真实流量进行实时动态调优、按站点独立优化、按网络环境隔离与轻量按需探测，仅包含节点来源字段，不依赖 `url`/`interval`/`tolerance`。
+> - 规则与策略组中使用的 `GEOSITE`、`GEOIP`、`AND` 复合规则、`REJECT-DROP`、`rule-providers`（`yaml`/`text` 格式）、`include-all`/`filter`/`exclude-filter`/`hidden` 以及 DNS 的 `fake-ip` / `proxy-server-nameserver` 等特性均受 Stash 原生支持。
+> - 配置中的 `geodata-mode`、`geox-url`、`geo-auto-update` 以及 `tun`（Stash 使用内置 StashTun）等 Mihomo 专属内核字段在 Stash 中无需额外配置或会被忽略，不影响正常导入使用。
+
+**Clash Party / Sparkle**
 
 > [!TIP]
-> Clash Party 不支持给脚本传入参数，如果需要传入参数，请使用集成的 Substore。
+> Clash Party 不支持给脚本传入参数，如果需要传入参数，请使用集成的 Sub-Store。
 
-1.  推荐直接使用 JS 动态覆写：`https://cdn.jsdelivr.net/gh/powerfullz/override-rules/convert.min.js`
-2.  打开 Clash Party → 左侧「覆写」→ 粘贴上述链接导入。
-3.  打开「订阅管理」→ 目标订阅右上角三个点 → 「编辑信息」→ 选择该覆写脚本 → 保存。
+1. 推荐直接使用 JS 动态覆写：`https://cdn.jsdelivr.net/gh/suichyan/override-rules/convert.min.js`
+2. 打开 Clash Party → 左侧「覆写」→ 粘贴上述链接导入。
+3. 打开「订阅管理」→ 目标订阅右上角三个点 → 「编辑信息」→ 选择该覆写脚本 → 保存。
 
 需要注意，Clash Party 在默认设置下还会接管 DNS 和 SNI（域名嗅探），需要手动在设置中关闭「控制 DNS 设置」和「控制域名嗅探」两个选项。
 
@@ -34,52 +46,58 @@
 
 直接复制需要的 YAML 格式覆写粘贴到覆写规则部分（无法自动更新）。
 
-**SubStore**
+**Sub-Store 参数说明**
 
-参考[最速 Substore 订阅管理指南](https://blog.l3zc.com/2025/03/clash-subscription-convert/)。
-
-2025/06/17 更新：新增 JavaScript 格式覆写，更易于维护，已经成为首选方式。JavaScript 格式覆写支持在脚本链接末尾加入`#`以传入参数，传入多个参数时，用`&`分隔，例如`#grouptype=2`。
+JavaScript 格式覆写支持在脚本链接末尾加入 `#` 以传入参数，传入多个参数时用 `&` 分隔，例如 `#grouptype=2&ipv6=true`。
 
 目前支持的参数：
 
-*   `grouptype`：地区代理组类型（0=手动选择 select，1=自动测速 url-test，2=负载均衡 load-balance，默认 1）
-*   `ipv6`：启用 IPv6 支持（默认 false）
-*   `full`：生成完整配置（适合纯内核启动，默认 false）
-*   `keepalive`：启用 TCP Keep Alive（默认 false）[^fn2]
-*   `fakeip`：DNS 增强模式使用 `fake-ip` 而不是 `redir-host`（开启后可能有助于解决 TUN 模式无法上网的问题；未传参时默认 `true`，显式传 `false` 时使用 `redir-host`）
-*   `quic`：允许 QUIC 流量（UDP 443，默认 false）[^quic]
-*   `regex`：各国家/地区代理组与分组模式下的「手动选择」组改用 `include-all` 模式，由 Mihomo 内核在运行时动态填充节点（地区组再附加正则 `filter`）；展平模式下的各服务组也直接使用同一套展平节点候选（`regex=true` 时为 `include-all`，并通过 `exclude-filter` 排除落地节点与 Tailscale 节点），而非在脚本执行时枚举节点名称（默认 false）[^regex]
-*   `tun`：启用 TUN 模式（gvisor 栈，自动配置路由排除地址与 DNS 劫持，默认 false）
-*   `threshold`：国家/地区节点数量小于该值时不显示分组（默认 2）；过滤后不足 2 个地区时自动展平，不再生成地区组
+* `grouptype`：地区与低倍率代理组类型（`0`=手动选择 `select`，`1`=自动测速 `url-test`，`2`=负载均衡 `load-balance`，`3` 或 `smart`=智能策略组 `smart`，默认 `1`）。**注意：通过 Sub-Store 检测到 Stash UA 时，会始终强制覆盖为 `smart`（`3`）**
+* `ipv6`：启用 IPv6 支持（默认 `false`）
+* `full`：生成完整配置（包含端口、外部控制与 `metacubexd` 面板、`find-process-mode: off`、`tcp-concurrent: true` 等参数，适合纯内核启动，默认 `false`）
+* `keepalive`：启用 TCP Keep Alive（默认 `false`）[^fn2]
+* `fakeip`：DNS 增强模式使用 `fake-ip` 而不是 `redir-host`（开启后可能有助于解决 TUN 模式无法上网的问题；未传参时默认 `true`，显式传 `false` 时使用 `redir-host`）
+* `quic`：允许 QUIC 流量（UDP 443，默认 `false`）[^quic]
+* `regex`：各国家/地区代理组与分组模式下的「手动选择」组改用 `include-all` 模式，由内核在运行时动态填充节点（地区组再附加正则 `filter`）；展平模式下的各服务组也直接使用同一套展平节点候选（`regex=true` 时为 `include-all`，并通过 `exclude-filter` 排除落地节点与 Tailscale 节点），而非在脚本执行时枚举节点名称（默认 `false`）[^regex]
+* `tun`：启用 TUN 模式（`mips` 栈 + `bbr` 拥塞控制，自动配置路由排除地址与 `any:53` DNS 劫持，默认 `false`）
+* `threshold`：国家/地区节点数量小于该值时不显示分组（默认 `2`）；过滤后不足 2 个地区时自动展平，不再生成地区组
 
-> **向后兼容**：旧的 `loadbalance` 参数仍然可用。当 `grouptype` 未指定时，`loadbalance=true` 等价于 `grouptype=2`，`loadbalance=false` 等价于 `grouptype=1`。
+> **向后兼容**：旧的 `loadbalance` 参数仍然可用。当未检测到 Stash UA 且 `grouptype` 未指定时，`loadbalance=true` 等价于 `grouptype=2`，`loadbalance=false` 等价于 `grouptype=1`。
 
 > **地区组展平**：`threshold` 过滤后不足 2 个地区时，`选择代理`、`自动选择`、`故障转移` 会直接使用非落地节点（存在落地节点时还会引用「落地节点」组），不会生成 `XX节点` 地区组，也不会生成与 `选择代理` 高度重合的「手动选择」组；各服务组也不再引用 `选择代理`，而是直接使用同一份展平节点来源。Tailscale 节点不会进入这些展平候选。`threshold=1` 且至少 2 个地区达标时仍按地区分组，并保留「手动选择」组。当某个代理组的候选列表为空时，构造层会自动补入 `DIRECT`（启用 `include-all` 的组除外），因此空订阅或全落地也不会产生空组。
 
-[^quic]: 默认屏蔽了 QUIC 流量防止节点 UDP 性能不佳影响上网体验，如果确信节点质量良好，建议设置为 true。
-[^regex]: 默认情况下覆写脚本会直接把节点都筛选好，如果想让内核来筛（比如，你在 Clash Party 客户端里额外添加了自建节点，想直接通过正则表达式筛选进入配置文件）那就打开吧。展平模式下同样使用 `include-all`，并通过 `exclude-filter` 排除落地节点与 Tailscale 节点，避免链式代理形成循环，也避免 Tailscale 混入通用选择列表。
+[^quic]: 默认屏蔽了 QUIC 流量防止节点 UDP 性能不佳影响上网体验，如果确信节点质量良好，建议设置为 `true`。
+[^regex]: 默认情况下覆写脚本会直接把节点都筛选好，如果想让内核来筛（比如，你在客户端里额外添加了自建节点，想直接通过正则表达式筛选进入配置文件）那就打开吧。展平模式下同样使用 `include-all`，并通过 `exclude-filter` 排除落地节点与 Tailscale 节点，避免链式代理形成循环，也避免 Tailscale 混入通用选择列表。
 
-说明：支持字符串 true/false 或 1/0；。注：预生成的 YAML 格式覆写（`yamls/` 目录）固定使用正则模式，不受此参数影响。
+说明：布尔参数支持字符串 `true`/`false` 或 `1`/`0`。注：预生成的 YAML 格式覆写（`yamls/` 目录）固定使用正则模式，不受 `regex` 参数影响。
 
 [^fn2]: 无特殊需求不要启用，否则会造成[移动设备异常耗电问题](https://github.com/vernesong/OpenClash/issues/2614)。
 
 #### JS 覆写使用示例
 
-想要国家/地区代理组自动选择延迟最低的节点，使用`grouptype=1`参数，在 Substore「脚本操作」处填入脚本链接：
+想要国家/地区代理组自动选择延迟最低的节点，使用 `grouptype=1` 参数，在 Sub-Store「脚本操作」处填入脚本链接：
 
-```
-https://cdn.jsdelivr.net/gh/powerfullz/override-rules/convert.min.js#grouptype=1
-```
-
-如果想第一时间体验最新加入的 ~~Bug~~ 功能，可以使用 preview 分支的 Github Raw 链接：
-
-```
-https://raw.githubusercontent.com/powerfullz/override-rules/refs/heads/preview/convert.min.js
+```text
+https://cdn.jsdelivr.net/gh/suichyan/override-rules/convert.min.js#grouptype=1
 ```
 
-### 关于 DNS 泄露的说明
+如果需要在非 Stash UA 环境（如调试或支持 `smart` 组的内核）下手动启用 Smart 策略组，可使用：
 
-很多人问用了这覆写规则跑 DNS 泄露测试说会泄露，为此我写了一篇文章澄清一些误解，具体请看[「关于 DNS 泄露及其相关误解的说明」](https://blog.l3zc.com/2026/05/dns-leak-misunderstanding/)。
+```text
+https://cdn.jsdelivr.net/gh/suichyan/override-rules/convert.min.js#grouptype=smart
+```
+
+如果想直接拉取 GitHub 仓库最新分支内容，可使用 Raw 链接：
+
+```text
+https://raw.githubusercontent.com/suichyan/override-rules/refs/heads/main/convert.min.js
+```
+
+### 关于 DNS 配置与继承的说明
+
+脚本默认使用国内 DoH 解析器（`https://doh.pub/dns-query` 与 `https://dns.alidns.com/dns-query`）作为 `nameserver` 与 `proxy-server-nameserver`，开启 `prefer-h3: true`，并在 `fakeip` 模式下内置常用国内服务与局域网过滤列表。同时会自动从上游订阅继承 `nameserver-policy`、`proxy-server-nameserver-policy` 与 `fake-ip-filter` 字段，在维持统一 DNS 行为的同时保留订阅方定制规则。
+
+关于 DNS 泄露测试的常见误解，也可参考上游作者文章：[「关于 DNS 泄露及其相关误解的说明」](https://blog.l3zc.com/2026/05/dns-leak-misunderstanding/)。
 
 ### 关于部分特殊代理组的说明
 
@@ -87,21 +105,21 @@ https://raw.githubusercontent.com/powerfullz/override-rules/refs/heads/preview/c
 
 [^fn1]: 来源：[我有特别的 Surge 配置和使用技巧](https://blog.skk.moe/post/i-have-my-unique-surge-setup/)
 
-**搜狗输入**：默认放行，作用是避免搜狗输入法将你输入的每一个字符自动收集并通过`get.sogou.com/q`等域名回传。隐私担忧者可以将其设置为`REJECT`，开启后会影响搜狗输入法账号同步、词库更新、问题反馈，但语音输入等其他功能可以正常使用。
+**搜狗输入**：默认放行，作用是避免搜狗输入法将你输入的每一个字符自动收集并通过 `get.sogou.com/q` 等域名回传。隐私担忧者可以将其设置为 `REJECT`，开启后会影响搜狗输入法账号同步、词库更新、问题反馈，但语音输入等其他功能可以正常使用。
 
-~~**Play 商店修复**：~~ 修复国行设备因使用`services.googleapis.cn`域名导致的 Google Play 下载应用时的「等待中…」问题。详见：[「Google Play 商店的国内 CDN：从密码学入门到分流策略优化」](https://blog.l3zc.com/2025/03/chinese-cdn-used-by-playstore/)，已经是默认行为。
+~~**Play 商店修复**：~~ 修复国行设备因使用 `services.googleapis.cn` 域名导致的 Google Play 下载应用时的「等待中…」问题，已经是默认行为。
 
 ~~**Steam 修复**：~~ 用于让 Steam 客户端调用国内 CDN 及 P2P 网络下载，节省大量流量，已经是默认行为。
 
 ### 关于链式代理的说明
 
-对于使用机场线路配合自行购买的落地机进行链式代理的情况，在 Substore 添加自建节点时，加入`dialer-proxy: "前置代理"`脚本即可自动识别，并新增「前置代理」和「落地节点」两个代理组。检测到落地节点后，地区分类只扫描非落地节点；若订阅全部由落地节点组成，「前置代理」组仅保留 `DIRECT`。
+对于使用机场线路配合自行购买的落地机进行链式代理的情况，在 Sub-Store 添加自建节点时，加入 `dialer-proxy: "前置代理"` 脚本即可自动识别，并新增「前置代理」和「落地节点」两个代理组。检测到落地节点后，地区分类只扫描非落地节点；若订阅全部由落地节点组成，「前置代理」组仅保留 `DIRECT`。
 
 ![新增的代理组](img/dialer-group.png) ![如何配置自建节点](img/dialer-example.png)
 
 ### 关于 Tailscale 的说明
 
-Mihomo 内核在近期的更新中支持了 Tailscale 出站，这覆写规则也做出了更新，当检测到订阅中存在`tailscale`类型的节点时，会自动配置相关的代理组、Tun 配置和分流规则，开箱即用，支持 Magic DNS，以下是 Tailscale 节点配置的示例：
+Mihomo 内核在近期的更新中支持了 Tailscale 出站，本覆写规则也同步支持：当检测到订阅中存在 `tailscale` 类型的节点时，会自动配置相关的代理组、TUN 配置和分流规则，开箱即用，支持 Magic DNS，以下是 Tailscale 节点配置的示例：
 
 「Tailscale」代理组默认带有 `hidden: true`，不会显示在客户端的代理组列表中；Tailscale 节点也不会进入「手动选择」、展平模式下的 `选择代理` / `自动选择` / `故障转移` / 各服务组，以及「前置代理」等常规候选列表，仅通过 `100.64.0.0/10`、`fd7a:115c:a1e0::/48` 和 `ts.net` 的定向分流规则使用。
 
@@ -117,39 +135,42 @@ proxies:
 
 ### 关于自动生成的 YAML 格式覆写
 
-除了直接引用动态构建的 JS 覆写脚本外，你也可以使用预先生成好的静态 YAML 覆写文件。这适用于某些不支持执行 JS 的客户端（例如旧版的 Clash Verge）。
+除了直接引用动态构建的 JS 覆写脚本外，你也可以使用预先生成好的静态 YAML 覆写文件。这适用于某些不支持执行 JS 的客户端（例如旧版的 Clash Verge 或直接导入 Stash 的场景）。
 
 > [!NOTE]
 > 为了保持代码仓库的纯净，`main` 主分支不再跟踪和提交生成的产物文件（如 `convert.js` 和 `yamls/`）。
-> 这些构建产物目前统一由 Github Actions 的 Release 工作流在发布 `v*` 版本时，构建并自动推送到当前分支及 Release 中；工作流会自动根据 Tag（例如 `v2.1.0`）同步 `package.json` / `package-lock.json` 的版本号，无需手动改版本。
+> 这些构建产物目前统一由 GitHub Actions 的 Release 工作流在发布 `v*` 版本时，构建并自动推送到当前分支及 Release 中；工作流会自动根据 Tag（例如 `v2.1.0`）同步 `package.json` / `package-lock.json` 的版本号，无需手动改版本。
 
 获取 YAML 覆写文件的链接格式如下：
 
-- **最新正式版**：`/yamls/*.yaml` (默认主分支或不带分支名)
+- **最新正式版**：`/yamls/*.yaml`（默认主分支或不带分支名）
 - **特定历史版本**：`@vX.Y.Z/yamls/*.yaml`
 
-文件命名规则依据支持的开关参数穷举，格式如下：
+文件命名规则依据支持的开关参数穷举，共计 256 个组合，格式如下：
 
 ```text
-config_gt-{0|1|2}_ipv6-{0|1}_full-{0|1}_keepalive-{0|1}_fakeip-{0|1}_quic-{0|1}_tun-{0|1}.yaml
+config_gt-{0|1|2|3}_ipv6-{0|1}_full-{0|1}_keepalive-{0|1}_fakeip-{0|1}_quic-{0|1}_tun-{0|1}.yaml
 ```
 
 **获取示例（开启 full，其余关闭）：**
+
 ```text
-https://cdn.jsdelivr.net/gh/powerfullz/override-rules/yamls/config_gt-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
+https://cdn.jsdelivr.net/gh/suichyan/override-rules/yamls/config_gt-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
+```
+
+**Stash Smart 策略组示例（`gt-3` + `fakeip=1`）：**
+
+```text
+https://cdn.jsdelivr.net/gh/suichyan/override-rules/yamls/config_gt-3_ipv6-0_full-0_keepalive-0_fakeip-1_quic-0_tun-0.yaml
 ```
 
 **固定版本获取示例：**
+
 ```text
-https://cdn.jsdelivr.net/gh/powerfullz/override-rules@v0.1.0/yamls/config_gt-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
+https://cdn.jsdelivr.net/gh/suichyan/override-rules@v2.9.1/yamls/config_gt-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
 ```
 
-如果使用镜像：
-```text
-https://git.l3zc.com/powerfullz/override-rules/raw/branch/dist/yamls/config_gt-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
-```
-
-*注：CI 仅套用了一份虚拟的 `fake_proxies.json` 来模拟生成 YAML，因此它无法像 JS 动态脚本那样根据你的实际节点智能生成专属分组策略，只能保守地包含常用的国家/地区。为了最高效的分流体验，仍强烈推荐使用 JS 覆写。*
+_注：CI 仅套用了一份虚拟的 `fake_proxies.json` 来模拟生成 YAML，因此它无法像 JS 动态脚本那样根据你的实际节点智能生成专属分组策略，只能保守地包含常用的国家/地区。为了最高效的分流体验，仍强烈推荐使用 JS 覆写。_
 
 ### 如何自定义与贡献
 

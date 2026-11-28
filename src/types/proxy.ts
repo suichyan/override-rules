@@ -13,7 +13,7 @@ export interface ProxyNode {
     [key: string]: unknown;
 }
 
-export type ProxyGroupType = "select" | "url-test" | "load-balance" | "fallback";
+export type ProxyGroupType = "select" | "url-test" | "load-balance" | "fallback" | "smart";
 
 export type LoadBalanceStrategy = "sticky-sessions" | "consistent-hashing" | "round-robin";
 
@@ -54,8 +54,16 @@ export interface FallbackProxyGroup extends BaseProxyGroup {
     tolerance: number;
 }
 
+export interface SmartProxyGroup extends BaseProxyGroup {
+    type: "smart";
+}
+
 export type ProxyGroup =
-    SelectProxyGroup | UrlTestProxyGroup | LoadBalanceProxyGroup | FallbackProxyGroup;
+    | SelectProxyGroup
+    | UrlTestProxyGroup
+    | LoadBalanceProxyGroup
+    | FallbackProxyGroup
+    | SmartProxyGroup;
 
 /**
  * 国家/地区元数据：

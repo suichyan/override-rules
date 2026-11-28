@@ -16,8 +16,15 @@ export interface ScriptArgs {
     tun?: string;
 }
 
-/** 地区代理组类型：0=select（手动选择），1=url-test（自动测速），2=load-balance（负载均衡）。 */
-export type GroupType = 0 | 1 | 2;
+/** Sub-Store 脚本运行时的上下文选项（包含 HTTP 请求头）。 */
+export interface ScriptOptions {
+    _req?: {
+        headers?: Record<string, string | string[] | undefined>;
+    };
+}
+
+/** 地区代理组类型：0=select（手动选择），1=url-test（自动测速），2=load-balance（负载均衡），3=smart（智能策略组）。 */
+export type GroupType = 0 | 1 | 2 | 3;
 
 /** 解析后的功能开关集合，下游模块无需再关心参数来源或缺失情况。 */
 export interface FeatureFlags {

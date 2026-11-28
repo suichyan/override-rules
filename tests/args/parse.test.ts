@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { buildFeatureFlags } from "../../src/args/parse";
+import { buildFeatureFlags, extractUserAgent, isStashUserAgent } from "../../src/args/parse";
 import { ARG_DEFAULTS } from "../../src/args/schema";
 
 describe("buildFeatureFlags", () => {
@@ -18,6 +18,10 @@ describe("buildFeatureFlags", () => {
         assert.equal(buildFeatureFlags({ grouptype: "0" }).groupType, 0);
         assert.equal(buildFeatureFlags({ grouptype: "1" }).groupType, 1);
         assert.equal(buildFeatureFlags({ grouptype: "2" }).groupType, 2);
+        assert.equal(buildFeatureFlags({ grouptype: "3" }).groupType, 3);
+        assert.equal(buildFeatureFlags({ grouptype: "smart" }).groupType, 3);
+        assert.equal(buildFeatureFlags({ grouptype: "SMART" }).groupType, 3);
+        assert.equal(buildFeatureFlags({ grouptype: " smart " }).groupType, 3);
     });
 
     it("非法 grouptype 回退为默认值", () => {
@@ -30,11 +34,56 @@ describe("buildFeatureFlags", () => {
         // 显式 grouptype 优先于 loadbalance
         assert.equal(buildFeatureFlags({ loadbalance: "true", grouptype: "0" }).groupType, 0);
         assert.equal(buildFeatureFlags({ loadbalance: "false", grouptype: "2" }).groupType, 2);
+        assert.equal(buildFeatureFlags({ loadbalance: "false", grouptype: "smart" }).groupType, 3);
         // grouptype 未指定或非法时才回退到 loadbalance
         assert.equal(buildFeatureFlags({ loadbalance: "true", grouptype: "9" }).groupType, 2);
     });
 
+    it("检测到 Stash UA 时始终强制覆盖为 smart（3）", () => {
+        const stashOpt = { userAgent: "Stash/5.1.0 CFNetwork/1498.700.2 Darwin/23.6.0" };
+        assert.equal(buildFeatureFlags({}, stashOpt).groupType, 3);
+        assert.equal(buildFeatureFlags({ grouptype: "0" }, stashOpt).groupType, 3);
+        assert.equal(buildFeatureFlags({ grouptype: "1" }, stashOpt).groupType, 3);
+        assert.equal(buildFeatureFlags({ grouptype: "2" }, stashOpt).groupType, 3);
+        assert.equal(buildFeatureFlags({ loadbalance: "true" }, stashOpt).groupType, 3);
+    });
+
+    it("非 Stash UA 不影响原有 grouptype 与 loadbalance 解析", () => {
+        const clashOpt = { userAgent: "ClashMeta/1.18.0" };
+        assert.equal(buildFeatureFlags({}, clashOpt).groupType, ARG_DEFAULTS.groupType);
+        assert.equal(buildFeatureFlags({ grouptype: "0" }, clashOpt).groupType, 0);
+        assert.equal(buildFeatureFlags({ loadbalance: "true" }, clashOpt).groupType, 2);
+    });
+
     it("fakeip 显式传 false 时关闭", () => {
         assert.equal(buildFeatureFlags({ fakeip: "false" }).fakeIPEnabled, false);
+    });
+});
+
+describe("extractUserAgent & isStashUserAgent", () => {
+    it("从 headers 大小写不敏感提取 user-agent", () => {
+        assert.equal(
+            extractUserAgent({ _req: { headers: { "user-agent": "Stash/5.1.0" } } }),
+            "Stash/5.1.0"
+        );
+        assert.equal(
+            extractUserAgent({ _req: { headers: { "User-Agent": "Stash/5.2.0" } } }),
+            "Stash/5.2.0"
+        );
+        assert.equal(
+            extractUserAgent({ _req: { headers: { "User-Agent": ["Stash/5.1.0", "CFNetwork"] } } }),
+            "Stash/5.1.0 CFNetwork"
+        );
+        assert.equal(extractUserAgent(undefined), undefined);
+        assert.equal(extractUserAgent({}), undefined);
+        assert.equal(extractUserAgent({ _req: {} }), undefined);
+    });
+
+    it("准确识别 Stash UA 并避免误匹配", () => {
+        assert.equal(isStashUserAgent("Stash/5.1.0 CFNetwork/1498.700.2 Darwin/23.6.0"), true);
+        assert.equal(isStashUserAgent("stash"), true);
+        assert.equal(isStashUserAgent("ClashMeta/1.0"), false);
+        assert.equal(isStashUserAgent("mustache/1.0"), false);
+        assert.equal(isStashUserAgent(undefined), false);
     });
 });

@@ -31,6 +31,7 @@ export default [
                 Buffer: "readonly",
                 // SubStore / Clash 脚本环境全局变量
                 $arguments: "readonly",
+                $options: "readonly",
                 $network: "readonly",
                 $persistentStore: "readonly",
                 $notify: "readonly",

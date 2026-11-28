@@ -15,7 +15,7 @@ flowchart TD
     subgraph Input["1. 输入"]
         CP["config.proxies (ProxyNode[])"]
         UP["上游 hosts / dns"]
-        RA["rawArgs (来自 $arguments)"]
+        RA["rawArgs (来自 $arguments) / UA (来自 $options)"]
     end
 
     subgraph Args["2. 参数解析 (src/args)"]
@@ -50,8 +50,8 @@ flowchart TD
 
 | 阶段 | 核心模块 | 职责 |
 |------|----------|------|
-| 输入 | — | 上游订阅传入的代理节点列表 (`config.proxies`)、可继承的 `hosts`/DNS 字段与用户提供的 URL 覆写参数 (`$arguments`) |
-| 参数解析 | `src/args/` | 将原始字符串参数转换为类型安全的 `FeatureFlags` 对象；默认值集中在 `schema.ts` |
+| 输入 | — | 上游订阅传入的代理节点列表 (`config.proxies`)、可继承的 `hosts`/DNS 字段、用户提供的 URL 覆写参数 (`$arguments`) 与 Sub-Store 请求头上下文 (`$options._req.headers`) |
+| 参数解析 | `src/args/` | 将原始字符串参数与 Stash UA 检测结果转换为类型安全的 `FeatureFlags` 对象；默认值集中在 `schema.ts` |
 | 节点分类 | `src/analysis/` | 将节点按落地/非落地、所属国家/地区、低价节点和 Tailscale 类型分类；按阈值提取活跃国家名称 |
 | 配置构建 | `src/builders/` + `src/catalog/` | 先生成基础代理选择列表 (`BaseLists`)，再按声明式目录生成服务组、条件组、国家/地区组和 Tailscale 组 |
 | 最终组装 | `src/main.ts` + `src/builders/config.ts` | 将原始节点、代理组、规则、Rule Provider、DNS、TUN、Geo 数据源及必要的上游字段拼装为最终 `ClashConfig` |
@@ -90,7 +90,7 @@ flowchart TD
 | `src/builders/config.ts` | 最终配置组装（含 GLOBAL 组追加） | `assembleConfig()` |
 | `src/utils/primitives.ts` | 通用工具函数 | `buildList()`, `parseBool()`, `parseNumber()`, `isNotNull()` |
 | `src/utils/regex.ts` | 正则匹配工具 | `createCaseInsensitiveNodeMatcher()` |
-| `scripts/yaml_generator/generator.ts` | 静态 YAML 覆写文件生成器 | 穷举参数组合，生成 `yamls/` 目录下的 192 个 YAML 配置文件；支持 `LIMIT_COMBOS` 限制生成数量 |
+| `scripts/yaml_generator/generator.ts` | 静态 YAML 覆写文件生成器 | 穷举参数组合，生成 `yamls/` 目录下的 256 个 YAML 配置文件；支持 `LIMIT_COMBOS` 限制生成数量 |
 | `tests/` | 轻量单元测试（`node --import tsx --test`） | 覆盖参数解析、节点分类、代理组构造、规则/DNS/TUN、最终组装 |
 
 ---
@@ -148,7 +148,7 @@ flowchart TD
 
 所有 URL 参数都有明确的默认值，集中在 `src/args/schema.ts` 的 `ARG_DEFAULTS`，由 `buildFeatureFlags()` 解析并回填。当前默认值包括：
 
-- `grouptype=1`（`url-test`）；若未指定 `grouptype`，仍兼容旧的 `loadbalance` 参数；
+- `grouptype=1`（`url-test`），支持 `0`（`select`）、`1`（`url-test`）、`2`（`load-balance`）、`3`/`smart`（`smart`）；检测到 Sub-Store 请求头为 Stash UA 时始终强制覆盖为 `3`（`smart`）；若未检测到 Stash UA 且未指定 `grouptype`，仍兼容旧的 `loadbalance` 参数；
 - `fakeip=true`；
 - `threshold=2`，少于两个节点的地区不会生成地区组；过滤后不足 2 个地区时整体展平；
 - `ipv6`、`full`、`keepalive`、`quic`、`regex`、`tun` 默认关闭。
@@ -179,9 +179,9 @@ flowchart TD
 | `fakeip` | true / false | 2 |
 | `quic` | true / false | 2 |
 | `tun` | true / false | 2 |
-| `grouptype` | select / url-test / load-balance | 3 |
+| `grouptype` | select / url-test / load-balance / smart | 4 |
 
-共计 2⁶ × 3 = 192 个 YAML 文件。`landing` 不在 FLAGS 中——YAML 生成器使用 `fake_proxies.json` 中的模拟节点数据自动判定。生成时固定启用 `regex: true`，因为静态配置无法预知实际订阅的节点名称。模拟数据覆盖多个地区，因此静态 YAML 产物仍走分组模式；展平分支由单元测试覆盖。
+共计 2⁶ × 4 = 256 个 YAML 文件。`landing` 不在 FLAGS 中——YAML 生成器使用 `fake_proxies.json` 中的模拟节点数据自动判定。生成时固定启用 `regex: true`，因为静态配置无法预知实际订阅的节点名称。模拟数据覆盖多个地区，因此静态 YAML 产物仍走分组模式；展平分支由单元测试覆盖。
 
 ---
 
