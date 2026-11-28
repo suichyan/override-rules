@@ -20,10 +20,14 @@ describe("buildDns", () => {
         ]);
     });
 
-    it("isStash 模式使用国内 UDP DNS 并省略 prefer-h3 与 respect-rules", () => {
-        const dns = buildDns({ fakeIPEnabled: true, ipv6Enabled: false, isStash: true });
+    it("isStash 模式仅输出精简国内 UDP DNS（不含 enable/ipv6/default/proxy-server/prefer-h3/respect-rules）", () => {
+        const dns = buildDns({ fakeIPEnabled: true, ipv6Enabled: true, isStash: true });
+        assert.equal(dns["enhanced-mode"], "fake-ip");
         assert.deepEqual(dns.nameserver, ["223.5.5.5", "119.29.29.29"]);
-        assert.deepEqual(dns["proxy-server-nameserver"], ["223.5.5.5", "119.29.29.29"]);
+        assert.equal("enable" in dns, false);
+        assert.equal("ipv6" in dns, false);
+        assert.equal("default-nameserver" in dns, false);
+        assert.equal("proxy-server-nameserver" in dns, false);
         assert.equal("prefer-h3" in dns, false);
         assert.equal("respect-rules" in dns, false);
         assert.ok((dns["fake-ip-filter"] ?? []).length > 0);

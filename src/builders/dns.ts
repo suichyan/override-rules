@@ -171,16 +171,26 @@ function buildDnsConfig({
     isStash,
     fakeIpFilter,
 }: BuildDnsConfigInput): DnsConfig {
-    const nameserver = isStash ? [...STASH_NAMESERVERS] : [...MIHOMO_DOH_NAMESERVERS];
+    if (isStash) {
+        const config: DnsConfig = {
+            "enhanced-mode": mode,
+            nameserver: [...STASH_NAMESERVERS],
+        };
+        if (fakeIpFilter) {
+            config["fake-ip-filter"] = fakeIpFilter;
+        }
+        return config;
+    }
+
     const config: DnsConfig = {
         enable: true,
         ipv6: ipv6Enabled,
-        ...(isStash ? {} : { "prefer-h3": true }),
+        "prefer-h3": true,
         "enhanced-mode": mode,
-        ...(isStash ? {} : { "respect-rules": false }),
+        "respect-rules": false,
         "default-nameserver": [...STASH_NAMESERVERS],
-        nameserver,
-        "proxy-server-nameserver": [...nameserver],
+        nameserver: [...MIHOMO_DOH_NAMESERVERS],
+        "proxy-server-nameserver": [...MIHOMO_DOH_NAMESERVERS],
     };
     if (fakeIpFilter) {
         config["fake-ip-filter"] = fakeIpFilter;

@@ -437,13 +437,17 @@ describe("assembleConfig", () => {
 
     it("Stash UA 下精简 Mihomo 专属顶层字段，启用轻量化 UDP DNS 与 SCRIPT QUIC 拦截", () => {
         const stashOpt = { userAgent: "Stash/5.1.0" };
-        const result = run({ grouptype: "0" }, CONFIG, stashOpt);
+        const result = run({ grouptype: "0", full: "true", ipv6: "true" }, CONFIG, stashOpt);
 
         assert.deepEqual(result.script, {
             shortcuts: { quic: "network == 'udp' and dst_port == 443" },
         });
         assert.ok(result.rules?.includes("SCRIPT,quic,REJECT-DROP,no-track"));
         assert.deepEqual(result.dns?.nameserver, ["223.5.5.5", "119.29.29.29"]);
+        assert.equal("enable" in (result.dns ?? {}), false);
+        assert.equal("ipv6" in (result.dns ?? {}), false);
+        assert.equal("default-nameserver" in (result.dns ?? {}), false);
+        assert.equal("proxy-server-nameserver" in (result.dns ?? {}), false);
         assert.equal("prefer-h3" in (result.dns ?? {}), false);
         assert.equal("sniffer" in result, false);
         assert.equal("tun" in result, false);
@@ -451,6 +455,14 @@ describe("assembleConfig", () => {
         assert.equal("geo-auto-update" in result, false);
         assert.equal("geo-update-interval" in result, false);
         assert.equal("geox-url" in result, false);
+        assert.equal("mixed-port" in result, false);
+        assert.equal(group(result, PROXY_GROUPS.GLOBAL), undefined);
+
+        const adBlockProvider = result["rule-providers"]?.ADBlock;
+        assert.ok(adBlockProvider);
+        assert.equal("type" in adBlockProvider, false);
+        assert.equal("path" in adBlockProvider, false);
+        assert.equal(adBlockProvider.behavior, "domain");
 
         const withQuic = run({ quic: "true" }, CONFIG, stashOpt);
         assert.equal(withQuic.script, undefined);

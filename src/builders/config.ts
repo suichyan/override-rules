@@ -12,7 +12,7 @@ import { buildRules } from "./rules";
 import { snifferConfig } from "./sniffer";
 import { buildTunConfig } from "./tun";
 import type { FeatureFlags } from "../types/args";
-import type { ClashConfig } from "../types/clash";
+import type { ClashConfig, RuleProvider } from "../types/clash";
 import type { NodeAnalysis, ProxyGroup } from "../types/proxy";
 
 /**
@@ -66,9 +66,29 @@ function buildMihomoRuntimeFields(
 }
 
 /**
+ * 按客户端类型输出 `rule-providers`：
+ * Stash 仅需 `behavior`、`format`、`interval`、`url`，自动剥离 Mihomo 的 `type` 与 `path`。
+ */
+function buildRuleProviders(isStash: boolean): Record<string, RuleProvider> {
+    if (!isStash) return ruleSets;
+
+    return Object.fromEntries(
+        Object.entries(ruleSets).map(([key, provider]) => [
+            key,
+            {
+                behavior: provider.behavior,
+                format: provider.format,
+                interval: provider.interval,
+                url: provider.url,
+            },
+        ])
+    );
+}
+
+/**
  * 将各部分拼装为最终配置。
  *
- * 上游 `hosts` 始终保留；`full=true` 时追加完整内核参数；
+ * 上游 `hosts` 始终保留；非 Stash 且 `full=true` 时追加完整内核参数；
  * DNS 会按字段规则继承上游配置。
  * @param config - 上游订阅配置
  * @param input - 组装上下文
@@ -80,10 +100,10 @@ export function assembleConfig(
     return {
         proxies: config.proxies,
         ...(config.hosts !== undefined && { hosts: config.hosts }),
-        ...(flags.fullConfig && buildFullConfig(flags)),
+        ...(!flags.isStash && flags.fullConfig && buildFullConfig(flags)),
         ...buildStashScript(flags),
-        "proxy-groups": appendGlobalGroup(proxyGroups),
-        "rule-providers": ruleSets,
+        "proxy-groups": flags.isStash ? proxyGroups : appendGlobalGroup(proxyGroups),
+        "rule-providers": buildRuleProviders(flags.isStash),
         rules: buildRules({
             quicEnabled: flags.quicEnabled,
             hasTailscale: nodes.hasTailscale,

@@ -31,8 +31,8 @@ export interface TunConfig {
 }
 
 export interface DnsConfig {
-    enable: boolean;
-    ipv6: boolean;
+    enable?: boolean;
+    ipv6?: boolean;
     "prefer-h3"?: boolean;
     "enhanced-mode": "redir-host" | "fake-ip";
     listen?: string;
@@ -63,12 +63,12 @@ export type RuleProviderBehavior = "domain" | "classical" | "ipcidr";
 export type RuleProviderFormat = "mrs" | "text" | "yaml";
 
 export interface RuleProvider {
-    type: RuleProviderType;
+    type?: RuleProviderType;
     behavior: RuleProviderBehavior;
     format: RuleProviderFormat;
     interval: number;
     url: string;
-    path: string;
+    path?: string;
 }
 
 export interface GeoxUrl {
