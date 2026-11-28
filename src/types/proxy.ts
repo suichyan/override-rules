@@ -13,12 +13,10 @@ export interface ProxyNode {
     [key: string]: unknown;
 }
 
-export type ProxyGroupType = "select" | "url-test" | "load-balance" | "fallback" | "smart";
-
-export type LoadBalanceStrategy = "sticky-sessions" | "consistent-hashing" | "round-robin";
+type LoadBalanceStrategy = "sticky-sessions" | "consistent-hashing" | "round-robin";
 
 /** 所有代理组共有的字段。 */
-export interface BaseProxyGroup {
+interface BaseProxyGroup {
     name: string;
     icon?: string;
     proxies?: string[];
@@ -40,7 +38,7 @@ export interface UrlTestProxyGroup extends BaseProxyGroup {
     lazy: boolean;
 }
 
-export interface LoadBalanceProxyGroup extends BaseProxyGroup {
+interface LoadBalanceProxyGroup extends BaseProxyGroup {
     type: "load-balance";
     url: string;
     interval: number;
@@ -57,7 +55,7 @@ export interface FallbackProxyGroup extends BaseProxyGroup {
     lazy: boolean;
 }
 
-export interface SmartProxyGroup extends BaseProxyGroup {
+interface SmartProxyGroup extends BaseProxyGroup {
     type: "smart";
 }
 

@@ -69,6 +69,7 @@ flowchart TD
 | `src/args/schema.ts` | URL 参数默认值的唯一来源 | `ARG_DEFAULTS` |
 | `src/args/parse.ts` | URL 参数解析与默认值回填 | `buildFeatureFlags()` |
 | `src/catalog/endpoints.ts` | CDN 与测速端点 | `CDN_URL`, `SPEEDTEST_URL` |
+| `src/catalog/dns.ts` | DNS 默认服务器与 fake-ip 过滤域名 | `STASH_NAMESERVERS`, `MIHOMO_DOH_NAMESERVERS`, `FAKE_IP_FILTER` |
 | `src/catalog/icons.ts` | 代理组图标集中定义 | `ICONS` |
 | `src/catalog/group-names.ts` | 代理组名称与命名辅助 | `PROXY_GROUPS`, `NODE_SUFFIX`, `countryGroupName()` |
 | `src/catalog/countries.ts` | 国家/地区元数据；派生匹配正则 | `countriesMeta`, `countryRegexMap`, `countryExcludeRegexMap` |
@@ -82,7 +83,7 @@ flowchart TD
 | `src/builders/proxy-groups.ts` | 代理组组装（前置/服务/尾部/地区） | `buildProxyGroups()` |
 | `src/builders/rules.ts` | 路由规则构建 | `buildRules()` |
 | `src/builders/rule-set` 引用 | 规则集名称受 `RuleSetKey` 约束，改名可编译期报错 | — |
-| `src/builders/dns.ts` | DNS 配置、fake-ip 过滤与上游字段继承 | `buildDns()` |
+| `src/builders/dns.ts` | DNS 核心配置生成与上游字段合并 | `buildDns()` |
 | `src/builders/sniffer.ts` | 域名嗅探配置 | `snifferConfig` |
 | `src/builders/tun.ts` | TUN 模式配置 | `buildTunConfig()` |
 | `src/builders/full-config.ts` | `full=true` 时追加的完整内核参数 | `buildFullConfig()` |
@@ -90,7 +91,7 @@ flowchart TD
 | `src/builders/config.ts` | 最终配置组装（含 GLOBAL 组追加） | `assembleConfig()` |
 | `src/utils/primitives.ts` | 通用工具函数 | `buildList()`, `parseBool()`, `parseNumber()`, `isNotNull()` |
 | `src/utils/regex.ts` | 正则匹配工具 | `createCaseInsensitiveNodeMatcher()` |
-| `scripts/yaml_generator/generator.ts` | 静态 YAML 覆写文件生成器 | 穷举参数组合，生成 `yamls/` 目录下的 256 个 YAML 配置文件；支持 `LIMIT_COMBOS` 限制生成数量 |
+| `scripts/yaml_generator/generator.ts` | 静态 YAML 覆写文件生成器 | 穷举参数组合，生成 `yamls/` 目录下的 1024 个 YAML 配置文件；支持 `LIMIT_COMBOS` 限制生成数量 |
 | `tests/` | 轻量单元测试（`node --import tsx --test`） | 覆盖参数解析、节点分类、代理组构造、规则/DNS/TUN、最终组装 |
 
 ---
@@ -160,8 +161,8 @@ flowchart TD
 脚本不会无条件覆盖上游配置的全部字段：
 
 - 始终保留上游 `hosts`；
-- 在生成 DNS 配置后，合并上游的 `nameserver-policy`、`proxy-server-nameserver-policy` 和 `fake-ip-filter`；
-- **上游 DNS 继承与客户端差异化**：普通 Mihomo 环境使用国内 DoH（`doh.pub`、`dns.alidns.com`）与 `prefer-h3`；检测到 Stash UA（`isStash: true`）时切换为国内 UDP DNS（`223.5.5.5`、`119.29.29.29`），并将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`，同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url` 等 Mihomo 专属顶层字段；
+- 在生成 DNS 配置后，合并上游的 `nameserver-policy`、`proxy-server-nameserver-policy`、`proxy-server-nameserver`、`fake-ip-filter`（列表字段会去重）和 `listen`；
+- **客户端差异化**：普通 Mihomo 环境使用国内 DoH（`doh.pub`、`dns.alidns.com`）与 `prefer-h3`；检测到 Stash UA（`isStash: true`）时切换为精简国内 UDP DNS（`223.5.5.5`、`119.29.29.29`），并将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`，将 `.mrs` 去广告源自动回退为 YAML 版，同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段；
 - 脚本生成的 DNS 核心设置（如增强模式、IPv6 开关和默认 DNS 列表）保持优先级。
 
 这样既能维持脚本的统一 DNS 行为，也能保留订阅提供方针对特定域名的策略。
@@ -179,8 +180,9 @@ flowchart TD
 | `quic` | true / false | 2 |
 | `tun` | true / false | 2 |
 | `grouptype` | select / url-test / load-balance / smart | 4 |
+| `adblock` | 0 / 1 / 2 / 3 | 4 |
 
-共计 2⁶ × 4 = 256 个 YAML 文件。`landing` 不在 FLAGS 中——YAML 生成器使用 `fake_proxies.json` 中的模拟节点数据自动判定。生成时固定启用 `regex: true`，因为静态配置无法预知实际订阅的节点名称。模拟数据覆盖多个地区，因此静态 YAML 产物仍走分组模式；展平分支由单元测试覆盖。
+共计 2⁶ × 4 × 4 = 1024 个 YAML 文件。`landing` 不在 FLAGS 中——YAML 生成器使用 `fake_proxies.json` 中的模拟节点数据自动判定。生成时固定启用 `regex: true`，因为静态配置无法预知实际订阅的节点名称。模拟数据覆盖多个地区，因此静态 YAML 产物仍走分组模式；展平分支由单元测试覆盖。
 
 ---
 
@@ -201,6 +203,8 @@ flowchart TD
 ### 静态 YAML 覆写（yamls/*.yaml）
 
 **备用模式。** 通过 `scripts/yaml_generator/generator.ts` 预先生成的 YAML 配置文件，存放在 `yamls/` 目录下。这些文件使用 `scripts/yaml_generator/fake_proxies.json` 中的模拟节点数据穷举所有参数组合生成，供无法运行 JS 脚本的客户端直接引用。
+
+生成器异步读取输入、清理旧文件并按参数组合顺序写入 YAML。`convert.js` 只读取和执行一次，各组合复用同一个 VM 上下文，转换和 YAML 序列化仍同步执行。
 
 YAML 模式的特点：
 

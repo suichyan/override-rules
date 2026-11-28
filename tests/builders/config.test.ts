@@ -56,7 +56,7 @@ describe("assembleConfig", () => {
         assert.equal(global?.["include-all"], true);
         assert.deepEqual(
             global?.proxies,
-            groups.slice(0, -1).map((item) => String(item.name))
+            groups.slice(0, -1).map((item) => item.name)
         );
     });
 
@@ -64,6 +64,13 @@ describe("assembleConfig", () => {
         const result = run({}, CONFIG);
         assert.deepEqual(result.proxies, CONFIG.proxies);
         assert.deepEqual(result.hosts, CONFIG.hosts);
+    });
+
+    it("丢弃无名称节点，不写入 proxies 或代理组", () => {
+        const result = run({}, { proxies: [{ name: "" }, { name: "香港01" }] });
+
+        assert.deepEqual(result.proxies, [{ name: "香港01" }]);
+        assert.deepEqual(group(result, PROXY_GROUPS.SELECT)?.proxies, ["香港01", "DIRECT"]);
     });
 
     it("无上游 hosts 时不输出 hosts 字段", () => {
@@ -245,10 +252,6 @@ describe("assembleConfig", () => {
             "台湾01",
             "台湾02",
         ]);
-        assert.ok(!group(result, PROXY_GROUPS.BAHAMUT)?.proxies?.includes("台湾节点"));
-        assert.ok(!group(result, PROXY_GROUPS.BILIBILI)?.proxies?.includes("台湾节点"));
-        assert.ok(!group(result, PROXY_GROUPS.BAHAMUT)?.proxies?.includes(PROXY_GROUPS.SELECT));
-        assert.ok(!group(result, PROXY_GROUPS.BILIBILI)?.proxies?.includes(PROXY_GROUPS.SELECT));
     });
 
     it("只有美国时 Truth Social 不引用未生成的地区组", () => {
@@ -260,10 +263,6 @@ describe("assembleConfig", () => {
             "美国02",
             "DIRECT",
         ]);
-        assert.ok(!group(result, PROXY_GROUPS.TRUTH_SOCIAL)?.proxies?.includes("美国节点"));
-        assert.ok(
-            !group(result, PROXY_GROUPS.TRUTH_SOCIAL)?.proxies?.includes(PROXY_GROUPS.SELECT)
-        );
     });
 
     it("regex=true 时手动选择组使用 include-all，不枚举节点名称", () => {
@@ -398,7 +397,9 @@ describe("assembleConfig", () => {
 
     it("引用同一份规则集与 Geo 数据源（非 Stash）", () => {
         const result = run({}, CONFIG);
-        assert.equal(result["rule-providers"], ruleSets);
+        const providers = result["rule-providers"] ?? {};
+        assert.equal(providers.SogouInput, ruleSets.SogouInput);
+        assert.equal(providers.StaticResources, ruleSets.StaticResources);
         assert.equal(result["geodata-mode"], true);
         assert.equal(result["geo-auto-update"], true);
         assert.equal(result["geo-update-interval"], 24);
@@ -463,6 +464,7 @@ describe("assembleConfig", () => {
         assert.equal("type" in adBlockProvider, false);
         assert.equal("path" in adBlockProvider, false);
         assert.equal(adBlockProvider.behavior, "domain");
+        assert.equal(adBlockProvider.format, "yaml");
 
         const withQuic = run({ quic: "true" }, CONFIG, stashOpt);
         assert.equal(withQuic.script, undefined);
@@ -486,6 +488,8 @@ describe("assembleConfig", () => {
             console,
         };
         vm.createContext(sandbox);
+        // 在沙箱中执行本仓库自行构建的打包产物以验证全局 $options 读取，代码来源受控
+        // eslint-disable-next-line sonarjs/code-eval
         vm.runInContext(code, sandbox);
 
         const mainFn = sandbox.main as (config: ClashConfig) => ClashConfig;
@@ -506,5 +510,45 @@ describe("assembleConfig", () => {
         assert.equal(result.script?.shortcuts?.quic, "network == 'udp' and dst_port == 443");
         assert.deepEqual([...(result.dns?.nameserver ?? [])], ["223.5.5.5", "119.29.29.29"]);
         assert.equal("sniffer" in result, false);
+    });
+
+    it("adblock=0 时广告拦截组隐藏", () => {
+        const result = run({ adblock: "0" }, CONFIG);
+        assert.equal(group(result, PROXY_GROUPS.AD_BLOCK)?.hidden, true);
+    });
+
+    it("adblock>0 时广告拦截组可见", () => {
+        const result = run({ adblock: "2" }, CONFIG);
+        assert.equal(group(result, PROXY_GROUPS.AD_BLOCK)?.hidden, undefined);
+    });
+
+    it("adblock=0 时 rule-providers 不包含广告规则集", () => {
+        const result = run({ adblock: "0" }, CONFIG);
+        const providers = result["rule-providers"] ?? {};
+        assert.ok(!("ADBlock" in providers));
+        assert.ok(!("AdditionalFilter" in providers));
+    });
+
+    it("adblock=1 时 ADBlock 指向 adrules.top", () => {
+        const result = run({ adblock: "1" }, CONFIG);
+        const providers = result["rule-providers"] ?? {};
+        assert.equal(providers.ADBlock?.url, "https://adrules.top/adrules-mihomo.mrs");
+        assert.equal(providers.ADBlock?.format, "mrs");
+        assert.ok("AdditionalFilter" in providers);
+    });
+
+    it("adblock=2 时 ADBlock 使用默认的 217heidai 规则集", () => {
+        const result = run({ adblock: "2" }, CONFIG);
+        const providers = result["rule-providers"] ?? {};
+        assert.equal(providers.ADBlock, ruleSets.ADBlock);
+        assert.ok("AdditionalFilter" in providers);
+    });
+
+    it("adblock=3 时 ADBlock 指向 AWAvenue", () => {
+        const result = run({ adblock: "3" }, CONFIG);
+        const providers = result["rule-providers"] ?? {};
+        assert.match(providers.ADBlock?.url ?? "", /AWAvenue-Ads-Rule/);
+        assert.equal(providers.ADBlock?.format, "mrs");
+        assert.ok("AdditionalFilter" in providers);
     });
 });

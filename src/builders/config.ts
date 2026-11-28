@@ -4,14 +4,14 @@
 
 import { PROXY_GROUPS } from "../catalog/group-names";
 import { ICONS } from "../catalog/icons";
-import { ruleSets } from "../catalog/rule-sets";
+import { adblockAlternatives, ruleSets } from "../catalog/rule-sets";
 import { buildDns } from "./dns";
 import { buildFullConfig } from "./full-config";
 import { geoxUrl } from "./geox";
 import { buildRules } from "./rules";
 import { snifferConfig } from "./sniffer";
 import { buildTunConfig } from "./tun";
-import type { FeatureFlags } from "../types/args";
+import type { AdblockSource, FeatureFlags } from "../types/args";
 import type { ClashConfig, RuleProvider } from "../types/clash";
 import type { NodeAnalysis, ProxyGroup } from "../types/proxy";
 
@@ -24,7 +24,7 @@ function appendGlobalGroup(groups: ProxyGroup[]): ProxyGroup[] {
         icon: ICONS.global,
         "include-all": true,
         type: "select",
-        proxies: groups.map((group) => String(group.name)),
+        proxies: groups.map((group) => group.name),
     };
 
     return [...groups, global];
@@ -66,14 +66,34 @@ function buildMihomoRuntimeFields(
 }
 
 /**
- * 按客户端类型输出 `rule-providers`：
- * Stash 仅需 `behavior`、`format`、`interval`、`url`，自动剥离 Mihomo 的 `type` 与 `path`。
+ * 按去广告来源与客户端类型构建 `rule-providers`：
+ * - Stash 不支持 Mihomo 二进制 `.mrs` 格式，命中 `.mrs` 源时自动回退为 YAML 版 `ADBlock`；
+ * - Stash 仅需 `behavior`、`format`、`interval`、`url`，自动剥离 `type` 与 `path`。
  */
-function buildRuleProviders(isStash: boolean): Record<string, RuleProvider> {
-    if (!isStash) return ruleSets;
+function buildRuleProviders(
+    adblockSource: AdblockSource,
+    isStash: boolean
+): Record<string, RuleProvider> {
+    const { ADBlock, AdditionalFilter, ...baseRuleSets } = ruleSets;
+    const providersBySource: Record<AdblockSource, RuleProvider | undefined> = {
+        0: undefined,
+        1: adblockAlternatives[1],
+        2: ADBlock,
+        3: adblockAlternatives[3],
+    };
+    const rawAdblockProvider = providersBySource[adblockSource];
+    const adblockProvider =
+        isStash && rawAdblockProvider?.format === "mrs" ? ADBlock : rawAdblockProvider;
+
+    const selected: Record<string, RuleProvider> = {
+        ...baseRuleSets,
+        ...(adblockProvider && { ADBlock: adblockProvider, AdditionalFilter }),
+    };
+
+    if (!isStash) return selected;
 
     return Object.fromEntries(
-        Object.entries(ruleSets).map(([key, provider]) => [
+        Object.entries(selected).map(([key, provider]) => [
             key,
             {
                 behavior: provider.behavior,
@@ -98,15 +118,16 @@ export function assembleConfig(
     { flags, nodes, proxyGroups }: AssembleConfigInput
 ): ClashConfig {
     return {
-        proxies: config.proxies,
+        proxies: nodes.allNodes,
         ...(config.hosts !== undefined && { hosts: config.hosts }),
         ...(!flags.isStash && flags.fullConfig && buildFullConfig(flags)),
         ...buildStashScript(flags),
         "proxy-groups": flags.isStash ? proxyGroups : appendGlobalGroup(proxyGroups),
-        "rule-providers": buildRuleProviders(flags.isStash),
+        "rule-providers": buildRuleProviders(flags.adblockSource, flags.isStash),
         rules: buildRules({
             quicEnabled: flags.quicEnabled,
             hasTailscale: nodes.hasTailscale,
+            adblockSource: flags.adblockSource,
             isStash: flags.isStash,
         }),
         dns: buildDns({
