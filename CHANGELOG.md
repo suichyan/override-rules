@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.11.1](https://github.com/powerfullz/override-rules/compare/src-v2.11.0...src-v2.11.1) (2026-11-29)
+
+
+### CI
+
+- Purge jsDelivr dist branch cache on release ([f0ffb3a](https://github.com/powerfullz/override-rules/commit/f0ffb3abcac9422ba27b7a21c57ef7ae2a1a0ea1))
+
+
+### Documentation
+
+- Fix jsDelivr and GitHub Raw links for dist and preview branches ([55bef23](https://github.com/powerfullz/override-rules/commit/55bef23fa957ee3fa6933677bbed0244d74d9093))
+- Remove upstream-only release disclaimer in AGENTS.md ([9f5a110](https://github.com/powerfullz/override-rules/commit/9f5a11059bbf7672c6682770bd332bbcb785c9eb))
 ## [2.11.0](https://github.com/powerfullz/override-rules/compare/src-v2.10.2...src-v2.11.0) (2026-11-28)
 
 
