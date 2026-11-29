@@ -148,6 +148,7 @@ jobs:
           构建产物已同步并放于根目录。
 
           - JS 覆写 (最新版, 推荐)：`https://cdn.jsdelivr.net/gh/${{ github.repository }}/convert.min.js`
+          - JS 覆写 (dist 分支)：`https://cdn.jsdelivr.net/gh/${{ github.repository }}@dist/convert.min.js`
           - JS 覆写 (当前版本)：`https://cdn.jsdelivr.net/gh/${{ github.repository }}@${{ env.VERSION }}/convert.min.js`
           - YAML 索引 (最新版)：`https://cdn.jsdelivr.net/gh/${{ github.repository }}/manifest.json`
           - YAML 索引 (当前版本)：`https://cdn.jsdelivr.net/gh/${{ github.repository }}@${{ env.VERSION }}/manifest.json`
@@ -168,4 +169,5 @@ jobs:
           set -euo pipefail
 
           curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}/convert.min.js"
+          curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/convert.min.js"
           curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@${{ env.VERSION }}/convert.min.js"
