@@ -20,7 +20,7 @@ Stash 本身不直接运行 Clash 风格的本地 JS 覆写脚本，推荐配合
 
 1. 在 Sub-Store 订阅或组合配置中添加「脚本操作」，填入动态覆写脚本链接：
    ```text
-   https://cdn.jsdelivr.net/gh/suichyan/override-rules/convert.min.js
+   https://cdn.jsdelivr.net/gh/suichyan/override-rules@dist/convert.min.js
    ```
 2. 使用 Stash 客户端从 Sub-Store 更新订阅时，脚本会自动读取请求头中的 `User-Agent`：只要识别为 Stash，便会自动启用一整套 Stash 专属优化：
    - **Smart 智能策略组**：各国家/地区代理组与「低倍率节点」组**始终强制输出为 `type: smart`**（覆盖任何显式传入的 `grouptype` 或 `loadbalance` 参数），「自动选择」与「故障转移」组启用 `lazy: true` 与 `interval: 300` 以节省电量。
@@ -40,7 +40,7 @@ Stash 本身不直接运行 Clash 风格的本地 JS 覆写脚本，推荐配合
 > [!TIP]
 > Clash Party 不支持给脚本传入参数，如果需要传入参数，请使用集成的 Sub-Store。
 
-1. 推荐直接使用 JS 动态覆写：`https://cdn.jsdelivr.net/gh/suichyan/override-rules/convert.min.js`
+1. 推荐直接使用 JS 动态覆写：`https://cdn.jsdelivr.net/gh/suichyan/override-rules@dist/convert.min.js`
 2. 打开 Clash Party → 左侧「覆写」→ 粘贴上述链接导入。
 3. 打开「订阅管理」→ 目标订阅右上角三个点 → 「编辑信息」→ 选择该覆写脚本 → 保存。
 
@@ -83,19 +83,25 @@ JavaScript 格式覆写支持在脚本链接末尾加入 `#` 以传入参数，�
 想要国家/地区代理组自动选择延迟最低的节点，使用 `grouptype=1` 参数，在 Sub-Store「脚本操作」处填入脚本链接：
 
 ```text
-https://cdn.jsdelivr.net/gh/suichyan/override-rules/convert.min.js#grouptype=1
+https://cdn.jsdelivr.net/gh/suichyan/override-rules@dist/convert.min.js#grouptype=1
 ```
 
 如果需要在非 Stash UA 环境（如调试或支持 `smart` 组的内核）下手动启用 Smart 策略组，可使用：
 
 ```text
-https://cdn.jsdelivr.net/gh/suichyan/override-rules/convert.min.js#grouptype=smart
+https://cdn.jsdelivr.net/gh/suichyan/override-rules@dist/convert.min.js#grouptype=smart
 ```
 
-如果想直接拉取 GitHub 仓库最新分支内容，可使用 Raw 链接：
+如果不想受 jsDelivr 缓存延迟影响，可直接拉取 `dist` 分支（正式版，由发布流程触发构建）的 GitHub Raw 链接：
 
 ```text
-https://raw.githubusercontent.com/suichyan/override-rules/refs/heads/main/convert.min.js
+https://raw.githubusercontent.com/suichyan/override-rules/refs/heads/dist/convert.min.js
+```
+
+如果想第一时间体验最新提交的预览构建，可使用 `preview` 分支（每次推送 `src/` 或 `scripts/` 改动到 `main` 时由 GitHub Actions 自动构建）的 GitHub Raw 链接：
+
+```text
+https://raw.githubusercontent.com/suichyan/override-rules/refs/heads/preview/convert.min.js
 ```
 
 ### 关于 DNS 配置与继承的说明
@@ -143,12 +149,14 @@ proxies:
 除了直接引用动态构建的 JS 覆写脚本外，你也可以使用预先生成好的静态 YAML 覆写文件。这适用于某些不支持执行 JS 的客户端（例如旧版的 Clash Verge 或直接导入 Stash 的场景）。
 
 > [!NOTE]
-> 为了保持代码仓库的纯净，`main` 主分支不再跟踪和提交生成的产物文件（如 `convert.js` 和 `yamls/`）。
-> 这些构建产物目前统一由 GitHub Actions 的 Release 工作流在发布 `v*` 版本时，构建并自动推送到当前分支及 Release 中；工作流会自动根据 Tag（例如 `v2.1.0`）同步 `package.json` / `package-lock.json` 的版本号，无需手动改版本。
+> 为了保持代码仓库的纯净，`main` 主分支不跟踪也不包含构建产物（如 `convert.js`、`convert.min.js` 和 `yamls/`），因此**不能直接引用 `main` 分支的产物链接**。
+> - **正式版产物（`dist` 分支 / `vX.Y.Z` Tag）**：通过 `npm version patch|minor|major` 推送 `src-vX.Y.Z` Tag 手动发布后，由 GitHub Actions 的 `Release Artifacts` 工作流自动构建并推送到 `dist` 分支、创建 `vX.Y.Z` Tag 及 GitHub Release。
+> - **预览版产物（`preview` 分支）**：每次向 `main` 分支推送 `src/` 或 `scripts/` 改动时，由 GitHub Actions 的 `Deploy Preview` 工作流自动构建并推送到 `preview` 分支。
 
 获取 YAML 覆写文件的链接格式如下：
 
-- **最新正式版**：`/yamls/*.yaml`（默认主分支或不带分支名）
+- **最新正式版（`dist` 分支）**：`@dist/yamls/*.yaml`（不带分支名时 jsDelivr 也会解析至最新 `vX.Y.Z` Tag；GitHub Raw 使用 `refs/heads/dist/yamls/*.yaml`）
+- **最新预览版（`preview` 分支）**：`@preview/yamls/*.yaml`（GitHub Raw 使用 `refs/heads/preview/yamls/*.yaml`）
 - **特定历史版本**：`@vX.Y.Z/yamls/*.yaml`
 
 文件命名规则依据支持的开关参数穷举，共计 1024 个组合，格式如下：
@@ -160,19 +168,19 @@ config_gt-{0|1|2|3}_adblock-{0|1|2|3}_ipv6-{0|1}_full-{0|1}_keepalive-{0|1}_fake
 **获取示例（开启 full，其余关闭）：**
 
 ```text
-https://cdn.jsdelivr.net/gh/suichyan/override-rules/yamls/config_gt-0_adblock-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
+https://cdn.jsdelivr.net/gh/suichyan/override-rules@dist/yamls/config_gt-0_adblock-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
 ```
 
 **Stash Smart 策略组示例（`gt-3` + `adblock=2` + `fakeip=1`）：**
 
 ```text
-https://cdn.jsdelivr.net/gh/suichyan/override-rules/yamls/config_gt-3_adblock-2_ipv6-0_full-0_keepalive-0_fakeip-1_quic-0_tun-0.yaml
+https://cdn.jsdelivr.net/gh/suichyan/override-rules@dist/yamls/config_gt-3_adblock-2_ipv6-0_full-0_keepalive-0_fakeip-1_quic-0_tun-0.yaml
 ```
 
 **固定版本获取示例：**
 
 ```text
-https://cdn.jsdelivr.net/gh/suichyan/override-rules@v2.10.2/yamls/config_gt-0_adblock-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
+https://cdn.jsdelivr.net/gh/suichyan/override-rules@v2.11.1/yamls/config_gt-0_adblock-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
 ```
 
 _注：CI 仅套用了一份虚拟的 `fake_proxies.json` 来模拟生成 YAML，因此它无法像 JS 动态脚本那样根据你的实际节点智能生成专属分组策略，只能保守地包含常用的国家/地区。为了最高效的分流体验，仍强烈推荐使用 JS 覆写。_
