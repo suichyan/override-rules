@@ -152,7 +152,7 @@ flowchart TD
 - `grouptype=1`（`url-test`），支持 `0`（`select`）、`1`（`url-test`）、`2`（`load-balance`）、`3`/`smart`（`smart`）；检测到 Sub-Store 请求头为 Stash UA 时始终强制覆盖为 `3`（`smart`）；若未检测到 Stash UA 且未指定 `grouptype`，仍兼容旧的 `loadbalance` 参数；
 - `fakeip=true`；
 - `threshold=2`，少于两个节点的地区不会生成地区组；过滤后不足 2 个地区时整体展平；
-- `ipv6`、`full`、`keepalive`、`quic`、`regex`、`tun` 默认关闭。
+- `ipv6`、`keepalive`、`quic`、`regex`、`tun` 默认关闭；`full` 在未显式传参时若检测到 Mihomo 裸核或 CLI/路由插件 UA（排除已知 GUI 客户端）则自动开启，其余默认关闭，显式传入 `full=true`/`false` 始终优先生效（不被 UA 略过）。
 
 布尔参数接受 `true`/`false` 和 `1`/`0` 形式。
 

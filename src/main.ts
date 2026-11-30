@@ -9,7 +9,7 @@ https://github.com/suichyan/override-rules
 - landing: 自动检测带 `dialer-proxy` 字段的节点，无需用户传参
 - ipv6: 启用 IPv6 支持（默认 false）
 - tun: 启用 TUN 模式（默认 false）
-- full: 输出完整配置（适合纯内核启动，默认 false）
+- full: 输出完整配置（适合纯内核启动；未传参时检测到 mihomo/clash.meta/curl/wget/nikki 等裸核或 CLI UA 自动开启，否则默认 false；显式传参始终优先，不被 UA 略过）
 - keepalive: 启用 tcp-keep-alive（默认 false）
 - fakeip: DNS 使用 FakeIP 模式（默认 true；传 false 时为 RedirHost）
 - quic: 允许 QUIC 流量（UDP 443，默认 false）

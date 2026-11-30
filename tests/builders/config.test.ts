@@ -438,7 +438,7 @@ describe("assembleConfig", () => {
 
     it("Stash UA 下精简 Mihomo 专属顶层字段，启用轻量化 UDP DNS 与 SCRIPT QUIC 拦截", () => {
         const stashOpt = { userAgent: "Stash/5.1.0" };
-        const result = run({ grouptype: "0", full: "true", ipv6: "true" }, CONFIG, stashOpt);
+        const result = run({ grouptype: "0", ipv6: "true" }, CONFIG, stashOpt);
 
         assert.deepEqual(result.script, {
             shortcuts: { quic: "network == 'udp' and dst_port == 443" },
@@ -469,6 +469,23 @@ describe("assembleConfig", () => {
         const withQuic = run({ quic: "true" }, CONFIG, stashOpt);
         assert.equal(withQuic.script, undefined);
         assert.ok(!withQuic.rules?.includes("SCRIPT,quic,REJECT-DROP,no-track"));
+
+        // 显式传入 full=true 时强制输出完整配置，不被 Stash UA 略过。
+        const withFull = run({ full: "true" }, CONFIG, stashOpt);
+        assert.equal(withFull["mixed-port"], 7890);
+        assert.equal(withFull["external-controller"], "127.0.0.1:9090");
+    });
+
+    it("裸核/CLI UA 未传 full 时自动追加完整内核配置，GUI UA 不触发", () => {
+        const coreResult = run({}, CONFIG, { userAgent: "mihomo/1.19.0" });
+        assert.equal(coreResult["mixed-port"], 7890);
+        assert.equal(coreResult["external-controller"], "127.0.0.1:9090");
+
+        const coreDisabled = run({ full: "false" }, CONFIG, { userAgent: "mihomo/1.19.0" });
+        assert.equal(coreDisabled["mixed-port"], undefined);
+
+        const guiResult = run({}, CONFIG, { userAgent: "mihomo.party/v1.5.2" });
+        assert.equal(guiResult["mixed-port"], undefined);
     });
 
     it("打包后的脚本在 VM 沙箱中读取全局 $options 的 Stash UA 并强制覆盖为 smart", () => {

@@ -26,7 +26,7 @@ Stash 本身不直接运行 Clash 风格的本地 JS 覆写脚本，推荐配合
    - **Smart 智能策略组**：各国家/地区代理组与「低倍率节点」组**始终强制输出为 `type: smart`**（覆盖任何显式传入的 `grouptype` 或 `loadbalance` 参数），「自动选择」与「故障转移」组启用 `lazy: true` 与 `interval: 300` 以节省电量。
    - **移动端轻量化 DNS**：仅输出 `enhanced-mode`、`nameserver`（国内传统 UDP DNS `223.5.5.5`、`119.29.29.29`）和 `fake-ip-filter`，省略 Stash 自动处理的 `ipv6`、`enable` 以及无需使用的 `default-nameserver`、`proxy-server-nameserver`、`prefer-h3`、`respect-rules`。
    - **QUIC 拦截优化**：未开启 `quic=true` 时，在直连修复规则之后插入 `SCRIPT,quic,REJECT-DROP,no-track` 并自动生成 `script.shortcuts.quic`，既不影响国内直连，也能避免连接风暴与请求日志刷屏。
-   - **贴合 Stash 配置样例**：剥离 `rule-providers` 中的 Mihomo 字段 `type`/`path`、省略 `GLOBAL` 策略组，并跳过 `full=true`、`sniffer`、`tun`、`geodata-mode`、`geo-auto-update`、`geo-update-interval`、`geox-url` 等仅 Mihomo 使用的配置块。
+   - **贴合 Stash 配置样例**：剥离 `rule-providers` 中的 Mihomo 字段 `type`/`path`、省略 `GLOBAL` 策略组，并跳过 `sniffer`、`tun`、`geodata-mode`、`geo-auto-update`、`geo-update-interval`、`geox-url` 等仅 Mihomo 使用的配置块（未显式传 `full=true` 时也不输出裸核运行参数）。
 3. 若不使用动态脚本，也可直接选用静态生成的 `gt-3` 系列 YAML 配置（见下文「关于自动生成的 YAML 格式覆写」）。
 
 > [!NOTE]
@@ -58,7 +58,7 @@ JavaScript 格式覆写支持在脚本链接末尾加入 `#` 以传入参数，�
 
 * `grouptype`：地区与低倍率代理组类型（`0`=手动选择 `select`，`1`=自动测速 `url-test`，`2`=负载均衡 `load-balance`，`3` 或 `smart`=智能策略组 `smart`，默认 `1`）。**注意：通过 Sub-Store 检测到 Stash UA 时，会始终强制覆盖为 `smart`（`3`）**
 * `ipv6`：启用 IPv6 支持（默认 `false`）
-* `full`：生成完整配置（包含端口、外部控制与 `metacubexd` 面板、`find-process-mode: off`、`tcp-concurrent: true` 等参数，适合纯内核启动，默认 `false`）
+* `full`：生成完整配置（包含端口、外部控制与 `metacubexd` 面板、`find-process-mode: off`、`tcp-concurrent: true` 等参数，适合纯内核启动）。未显式传参时，通过 Sub-Store 检测到 Mihomo 裸核或 CLI/路由插件 UA（`mihomo`、`clash.meta`、`curl`、`wget`、`nikki`、`openclash`、`shellcrash` 等，排除已知 GUI 客户端）会自动开启，其余默认 `false`；显式传入 `full=true`/`full=false` 时始终优先生效（不被 Stash 等 UA 略过）
 * `keepalive`：启用 TCP Keep Alive（默认 `false`）[^fn2]
 * `fakeip`：DNS 增强模式使用 `fake-ip` 而不是 `redir-host`（开启后可能有助于解决 TUN 模式无法上网的问题；未传参时默认 `true`，显式传 `false` 时使用 `redir-host`）
 * `quic`：允许 QUIC 流量（UDP 443，默认 `false`）[^quic]

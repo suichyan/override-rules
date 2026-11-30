@@ -108,7 +108,7 @@ function buildRuleProviders(
 /**
  * 将各部分拼装为最终配置。
  *
- * 上游 `hosts` 始终保留；非 Stash 且 `full=true` 时追加完整内核参数；
+ * 上游 `hosts` 始终保留；`fullConfig` 为 true 时追加完整内核参数（显式 `full=true` 不被 UA 略过）；
  * DNS 会按字段规则继承上游配置。
  * @param config - 上游订阅配置
  * @param input - 组装上下文
@@ -120,7 +120,7 @@ export function assembleConfig(
     return {
         proxies: nodes.allNodes,
         ...(config.hosts !== undefined && { hosts: config.hosts }),
-        ...(!flags.isStash && flags.fullConfig && buildFullConfig(flags)),
+        ...(flags.fullConfig && buildFullConfig(flags)),
         ...buildStashScript(flags),
         "proxy-groups": flags.isStash ? proxyGroups : appendGlobalGroup(proxyGroups),
         "rule-providers": buildRuleProviders(flags.adblockSource, flags.isStash),

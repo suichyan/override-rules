@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { buildFeatureFlags, extractUserAgent, isStashUserAgent } from "../../src/args/parse";
+import {
+    buildFeatureFlags,
+    extractUserAgent,
+    isCoreUserAgent,
+    isStashUserAgent,
+} from "../../src/args/parse";
 import { ARG_DEFAULTS } from "../../src/args/schema";
 
 describe("buildFeatureFlags", () => {
@@ -63,6 +68,22 @@ describe("buildFeatureFlags", () => {
         assert.equal(buildFeatureFlags({ loadbalance: "true" }, clashOpt).groupType, 2);
     });
 
+    it("未传 full 时按裸核/CLI UA 自动开启，显式 full 参数始终优先", () => {
+        const coreOpt = { userAgent: "mihomo/1.19.0" };
+        const curlOpt = { userAgent: "curl/8.7.1" };
+        const guiOpt = { userAgent: "mihomo.party/v1.5.2" };
+        const stashOpt = { userAgent: "Stash/5.1.0" };
+
+        assert.equal(buildFeatureFlags({}, coreOpt).fullConfig, true);
+        assert.equal(buildFeatureFlags({}, curlOpt).fullConfig, true);
+        assert.equal(buildFeatureFlags({}, guiOpt).fullConfig, false);
+        assert.equal(buildFeatureFlags({}, stashOpt).fullConfig, false);
+
+        assert.equal(buildFeatureFlags({ full: "false" }, coreOpt).fullConfig, false);
+        assert.equal(buildFeatureFlags({ full: "true" }, guiOpt).fullConfig, true);
+        assert.equal(buildFeatureFlags({ full: "true" }, stashOpt).fullConfig, true);
+    });
+
     it("fakeip 显式传 false 时关闭", () => {
         assert.equal(buildFeatureFlags({ fakeip: "false" }).fakeIPEnabled, false);
     });
@@ -112,5 +133,20 @@ describe("extractUserAgent & isStashUserAgent", () => {
         assert.equal(isStashUserAgent("ClashMeta/1.0"), false);
         assert.equal(isStashUserAgent("mustache/1.0"), false);
         assert.equal(isStashUserAgent(), false);
+    });
+
+    it("准确识别裸核/CLI UA 并排除常见 GUI 客户端", () => {
+        assert.equal(isCoreUserAgent("mihomo/1.19.0"), true);
+        assert.equal(isCoreUserAgent("clash.meta/1.18.0"), true);
+        assert.equal(isCoreUserAgent("curl/8.7.1"), true);
+        assert.equal(isCoreUserAgent("Wget/1.21.4"), true);
+        assert.equal(isCoreUserAgent("Nikki/1.19.0"), true);
+        assert.equal(isCoreUserAgent("OpenClash"), true);
+        assert.equal(isCoreUserAgent("mihomo.party/v1.5.2"), false);
+        assert.equal(isCoreUserAgent("clash-verge/v2.0.0"), false);
+        assert.equal(isCoreUserAgent("FlClash/v0.8.0"), false);
+        assert.equal(isCoreUserAgent("ClashMetaForAndroid/2.11.0"), false);
+        assert.equal(isCoreUserAgent("Stash/5.1.0"), false);
+        assert.equal(isCoreUserAgent(), false);
     });
 });
