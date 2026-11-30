@@ -5,7 +5,7 @@ import { buildDns } from "../../src/builders/dns";
 import { buildTunConfig } from "../../src/builders/tun";
 
 describe("buildDns", () => {
-    it("fake-ip 模式包含无重复项的 fake-ip-filter 且默认使用 DoH", () => {
+    it("fake-ip 模式包含无重复项的 fake-ip-filter，且按国内外分流防 DNS 泄露", () => {
         const dns = buildDns({ fakeIPEnabled: true, ipv6Enabled: false });
         const filter = dns["fake-ip-filter"] ?? [];
         assert.equal(dns["enhanced-mode"], "fake-ip");
@@ -14,13 +14,21 @@ describe("buildDns", () => {
         assert.equal(new Set(filter).size, filter.length);
         assert.equal(dns["prefer-h3"], true);
         assert.equal(dns["respect-rules"], false);
-        assert.deepEqual(dns.nameserver, [
+        assert.deepEqual(dns.nameserver, ["tls://1.1.1.1#选择代理", "tls://8.8.8.8#选择代理"]);
+        assert.deepEqual(dns["proxy-server-nameserver"], [
             "https://doh.pub/dns-query",
             "https://dns.alidns.com/dns-query",
         ]);
+        assert.deepEqual(dns["direct-nameserver"], [
+            "https://doh.pub/dns-query",
+            "https://dns.alidns.com/dns-query",
+        ]);
+        assert.deepEqual(dns["nameserver-policy"], {
+            "geosite:cn,private": ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"],
+        });
     });
 
-    it("isStash 模式仅输出精简国内 UDP DNS（不含 enable/ipv6/default/proxy-server/prefer-h3/respect-rules）", () => {
+    it("isStash 模式仅输出精简国内 UDP DNS（不含 enable/ipv6/default/proxy-server/direct/policy/prefer-h3/respect-rules）", () => {
         const dns = buildDns({ fakeIPEnabled: true, ipv6Enabled: true, isStash: true });
         assert.equal(dns["enhanced-mode"], "fake-ip");
         assert.deepEqual(dns.nameserver, ["223.5.5.5", "119.29.29.29"]);
@@ -28,6 +36,8 @@ describe("buildDns", () => {
         assert.equal("ipv6" in dns, false);
         assert.equal("default-nameserver" in dns, false);
         assert.equal("proxy-server-nameserver" in dns, false);
+        assert.equal("direct-nameserver" in dns, false);
+        assert.equal("nameserver-policy" in dns, false);
         assert.equal("prefer-h3" in dns, false);
         assert.equal("respect-rules" in dns, false);
         assert.ok((dns["fake-ip-filter"] ?? []).length > 0);
@@ -39,7 +49,7 @@ describe("buildDns", () => {
         assert.equal(dns["fake-ip-filter"], undefined);
     });
 
-    it("继承上游 nameserver-policy 与 fake-ip-filter", () => {
+    it("继承上游 nameserver-policy 与 fake-ip-filter，保留默认国内分流策略", () => {
         const dns = buildDns({
             fakeIPEnabled: true,
             ipv6Enabled: false,
@@ -54,7 +64,10 @@ describe("buildDns", () => {
                 "fake-ip-filter": ["+.example.org"],
             },
         });
-        assert.deepEqual(dns["nameserver-policy"], { "geosite:cn": ["223.5.5.5"] });
+        assert.deepEqual(dns["nameserver-policy"], {
+            "geosite:cn,private": ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"],
+            "geosite:cn": ["223.5.5.5"],
+        });
         assert.ok(dns["fake-ip-filter"]?.includes("+.example.org"));
     });
 

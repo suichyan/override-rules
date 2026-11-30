@@ -2,7 +2,12 @@
  * DNS 配置构建：生成脚本控制的核心设置，并按字段规则继承上游配置。
  */
 
-import { FAKE_IP_FILTER, MIHOMO_DOH_NAMESERVERS, STASH_NAMESERVERS } from "../catalog/dns";
+import {
+    FAKE_IP_FILTER,
+    MIHOMO_DOH_NAMESERVERS,
+    MIHOMO_PROXY_NAMESERVERS,
+    STASH_NAMESERVERS,
+} from "../catalog/dns";
 import type { DnsConfig, DnsPolicyValue } from "../types/clash";
 
 /** 可继承的上游 DNS Policy 字段。 */
@@ -143,8 +148,12 @@ function createBaseDnsConfig(
         "enhanced-mode": mode,
         "respect-rules": false,
         "default-nameserver": [...STASH_NAMESERVERS],
-        nameserver: [...MIHOMO_DOH_NAMESERVERS],
+        nameserver: [...MIHOMO_PROXY_NAMESERVERS],
         "proxy-server-nameserver": [...MIHOMO_DOH_NAMESERVERS],
+        "direct-nameserver": [...MIHOMO_DOH_NAMESERVERS],
+        "nameserver-policy": {
+            "geosite:cn,private": [...MIHOMO_DOH_NAMESERVERS],
+        },
         ...(mode === "fake-ip" && { "fake-ip-filter": [...FAKE_IP_FILTER] }),
     };
 }

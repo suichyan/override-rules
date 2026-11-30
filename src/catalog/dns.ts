@@ -1,3 +1,5 @@
+import { PROXY_GROUPS } from "./group-names";
+
 /**
  * DNS 相关的静态默认值。
  */
@@ -96,8 +98,19 @@ export const FAKE_IP_FILTER: readonly string[] = [
 /** 国内传统 UDP DNS 服务器（同时用于 Mihomo default-nameserver 与 Stash nameserver）。 */
 export const STASH_NAMESERVERS: readonly string[] = ["223.5.5.5", "119.29.29.29"];
 
-/** Mihomo 默认国内 DoH 服务器。 */
+/** Mihomo 默认国内 DoH 服务器（用于国内域名、直连域名与代理节点域名解析）。 */
 export const MIHOMO_DOH_NAMESERVERS: readonly string[] = [
     "https://doh.pub/dns-query",
     "https://dns.alidns.com/dns-query",
+];
+
+/**
+ * Mihomo 默认境外加密 DNS（DoT，经代理组出站）：
+ * - 使用纯 IP 避免经 default-nameserver 产生冷启动域名泄露；
+ * - 使用 DoT（TCP 853）避免全局 prefer-h3: true 在代理节点上触发 UDP/QUIC 回退延迟；
+ * - 显式指定出站代理组，无需开启 respect-rules，避免国内 DoH 撞上 QUIC 拦截规则。
+ */
+export const MIHOMO_PROXY_NAMESERVERS: readonly string[] = [
+    `tls://1.1.1.1#${PROXY_GROUPS.SELECT}`,
+    `tls://8.8.8.8#${PROXY_GROUPS.SELECT}`,
 ];

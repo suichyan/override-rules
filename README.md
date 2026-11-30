@@ -106,7 +106,12 @@ https://raw.githubusercontent.com/suichyan/override-rules/refs/heads/preview/con
 
 ### 关于 DNS 配置与继承的说明
 
-脚本在 Mihomo 环境下默认使用国内 DoH 解析器（`https://doh.pub/dns-query` 与 `https://dns.alidns.com/dns-query`）作为 `nameserver` 与 `proxy-server-nameserver` 并开启 `prefer-h3: true`；在 Sub-Store 检测到 Stash UA 时，则自动切换为国内传统 UDP DNS（`223.5.5.5`、`119.29.29.29`）以降低移动端资源开销与延迟。同时在 `fakeip` 模式下内置常用国内服务与局域网过滤列表，并自动从上游订阅继承 `nameserver-policy`、`proxy-server-nameserver-policy` 与 `fake-ip-filter` 字段。
+脚本在 Mihomo 环境下采用**国内外 DNS 分流防泄露**策略，在避免 DNS 泄露的同时兼顾无额外代理延迟：
+
+- **国内与直连域名零代理延迟**：`proxy-server-nameserver`、`direct-nameserver` 以及 `nameserver-policy` 中的 `geosite:cn,private` 均使用国内 DoH（`https://doh.pub/dns-query`、`https://dns.alidns.com/dns-query`）并开启 `prefer-h3: true`，保证国内网站 CDN 就近调度、代理节点域名直连解析无死循环。
+- **境外与未知域名防泄露**：默认 `nameserver` 使用经「选择代理」出站的纯 IP 加密 DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），不经过 `default-nameserver` 解析且纯走 TCP 避免代理节点 UDP/QUIC 回退延迟；在默认 `fake-ip` 模式下常见海外域名直接由远端节点解析（0 额外本地解析延迟），穿透至 `GEOIP,cn` 的未知域名或 `redir-host` 模式下的海外域名则经代理加密解析，消除 DNS 泄露与污染。
+- **Stash 轻量化适配**：在 Sub-Store 检测到 Stash UA 时，自动切换为国内传统 UDP DNS（`223.5.5.5`、`119.29.29.29`）以降低移动端资源开销与延迟。
+- **上游字段继承**：在 `fakeip` 模式下内置常用国内服务与局域网过滤列表，并自动从上游订阅继承 `nameserver-policy`、`proxy-server-nameserver-policy`、`proxy-server-nameserver`、`fake-ip-filter` 与 `listen` 字段。
 
 关于 DNS 泄露测试的常见误解，也可参考上游作者文章：[「关于 DNS 泄露及其相关误解的说明」](https://blog.l3zc.com/2026/05/dns-leak-misunderstanding/)。
 
