@@ -13,7 +13,7 @@ import { snifferConfig } from "./sniffer";
 import { buildTunConfig } from "./tun";
 import type { AdblockSource, FeatureFlags } from "../types/args";
 import type { ClashConfig, RuleProvider } from "../types/clash";
-import type { NodeAnalysis, ProxyGroup } from "../types/proxy";
+import type { NodeAnalysis, ProxyGroup, ProxyNode } from "../types/proxy";
 
 /**
  * 追加 GLOBAL 代理组：其候选为它之前的所有代理组。
@@ -106,6 +106,23 @@ function buildRuleProviders(
 }
 
 /**
+ * 为 Stash 客户端在启用 `quic=true` 时按节点补充 `block-quic: off`：
+ * - Stash 默认在节点层阻止 QUIC 出站，仅移除规则拦截仍无法放行；
+ * - 仅对显式支持 UDP 转发（`udp: true`）且非 Tailscale 的节点生效；
+ * - 若上游节点已单独配置 `block-quic`，则原样保留不覆盖。
+ */
+function buildProxies(nodes: ProxyNode[], flags: FeatureFlags): ProxyNode[] {
+    if (!flags.isStash || !flags.quicEnabled) return nodes;
+
+    return nodes.map((node) => {
+        if (node.udp !== true || node.type === "tailscale" || node["block-quic"] !== undefined) {
+            return node;
+        }
+        return { ...node, "block-quic": "off" };
+    });
+}
+
+/**
  * 将各部分拼装为最终配置。
  *
  * 上游 `hosts` 始终保留；`fullConfig` 为 true 时追加完整内核参数（显式 `full=true` 不被 UA 略过）；
@@ -118,7 +135,7 @@ export function assembleConfig(
     { flags, nodes, proxyGroups }: AssembleConfigInput
 ): ClashConfig {
     return {
-        proxies: nodes.allNodes,
+        proxies: buildProxies(nodes.allNodes, flags),
         ...(config.hosts !== undefined && { hosts: config.hosts }),
         ...(flags.fullConfig && buildFullConfig(flags)),
         ...buildStashScript(flags),

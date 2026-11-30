@@ -476,6 +476,33 @@ describe("assembleConfig", () => {
         assert.equal(withFull["external-controller"], "127.0.0.1:9090");
     });
 
+    it("Stash UA 且 quic=true 时仅为支持 UDP 且未自定义 block-quic 的节点注入 block-quic: off", () => {
+        const stashOpt = { userAgent: "Stash/5.1.0" };
+        const proxiesConfig: ClashConfig = {
+            proxies: [
+                { name: "香港01", type: "vless", udp: true },
+                { name: "香港02", type: "vless", udp: false },
+                { name: "美国01", type: "vmess" },
+                { name: "美国02", type: "trojan", udp: true, "block-quic": "on" },
+                { name: "Tailscale出口", type: "tailscale", udp: true },
+            ],
+        };
+
+        const stashQuicOn = run({ quic: "true" }, proxiesConfig, stashOpt);
+        assert.equal(stashQuicOn.proxies?.[0]["block-quic"], "off");
+        assert.equal(stashQuicOn.proxies?.[1]["block-quic"], undefined);
+        assert.equal(stashQuicOn.proxies?.[2]["block-quic"], undefined);
+        assert.equal(stashQuicOn.proxies?.[3]["block-quic"], "on");
+        assert.equal(stashQuicOn.proxies?.[4]["block-quic"], undefined);
+
+        // Stash 默认 quic=false 与非 Stash 客户端均不注入 block-quic
+        const stashQuicOff = run({}, proxiesConfig, stashOpt);
+        assert.equal(stashQuicOff.proxies?.[0]["block-quic"], undefined);
+
+        const mihomoQuicOn = run({ quic: "true" }, proxiesConfig);
+        assert.equal(mihomoQuicOn.proxies?.[0]["block-quic"], undefined);
+    });
+
     it("裸核/CLI UA 未传 full 时自动追加完整内核配置，GUI UA 不触发", () => {
         const coreResult = run({}, CONFIG, { userAgent: "mihomo/1.19.0" });
         assert.equal(coreResult["mixed-port"], 7890);
