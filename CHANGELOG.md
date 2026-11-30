@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.11.2](https://github.com/powerfullz/override-rules/compare/src-v2.11.1...src-v2.11.2) (2026-11-30)
+
+
+### Bug Fixes
+
+- 修正 Stash 客户端 QUIC 配置中的 block-quic 值为 false，更新相关文档以反映更改 ([7be25eb](https://github.com/powerfullz/override-rules/commit/7be25eb727567adbf23e9d1f168421b00a195652))
+
+
+### Documentation
+
+- 更新文档以反映新的用户代理处理逻辑和配置参数，增强对裸核和 CLI 客户端的支持 ([464adc3](https://github.com/powerfullz/override-rules/commit/464adc32e4fcca2c366e2fe28e10c4023e9f653d))
+- 更新 DNS 配置说明，增强防泄露策略并添加新 DNS 服务器 ([3b8e75a](https://github.com/powerfullz/override-rules/commit/3b8e75aa7c4c816f8eb3b5b660521019c95a851d))
+
+
+### Features
+
+- 更新文档以反映 Stash 客户端的 QUIC 支持和 DNS 配置优化 ([11fefcf](https://github.com/powerfullz/override-rules/commit/11fefcfeedc8bada7977cec942a2e3ea682aa5f1))
 ## [2.11.1](https://github.com/powerfullz/override-rules/compare/src-v2.11.0...src-v2.11.1) (2026-11-29)
 
 
