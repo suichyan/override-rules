@@ -162,7 +162,7 @@ flowchart TD
 
 - 始终保留上游 `hosts`；
 - 在生成 DNS 配置后，合并上游的 `nameserver-policy`、`proxy-server-nameserver-policy`、`proxy-server-nameserver`、`fake-ip-filter`（列表字段会去重）和 `listen`；
-- **客户端差异化**：普通 Mihomo 环境采用国内外分流防泄露 DNS——默认 `nameserver` 使用经「选择代理」出站的境外纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），`proxy-server-nameserver`、`direct-nameserver` 及 `nameserver-policy["geosite:cn,private"]` 使用国内 DoH（`doh.pub`、`dns.alidns.com`）与 `prefer-h3`；检测到 Stash UA（`isStash: true`）时切换为精简国内 UDP DNS（`223.5.5.5`、`119.29.29.29`），并将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`（开启 `quic=true` 时自动为带 `udp: true` 且未显式配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: off`），将 `.mrs` 去广告源自动回退为 YAML 版，同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段；
+- **客户端差异化**：普通 Mihomo 环境采用国内外分流防泄露 DNS——默认 `nameserver` 使用经「选择代理」出站的境外纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），`proxy-server-nameserver`、`direct-nameserver` 及 `nameserver-policy["geosite:cn,private"]` 使用国内 DoH（`doh.pub`、`dns.alidns.com`）与 `prefer-h3`；检测到 Stash UA（`isStash: true`）时切换为精简国内 UDP DNS（`223.5.5.5`、`119.29.29.29`），并将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`（开启 `quic=true` 时自动为带 `udp: true` 且未显式配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`），将 `.mrs` 去广告源自动回退为 YAML 版，同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段；
 - 脚本生成的 DNS 核心设置（如增强模式、IPv6 开关和默认 DNS 列表）保持优先级。
 
 这样既能维持脚本的统一 DNS 行为，也能保留订阅提供方针对特定域名的策略。

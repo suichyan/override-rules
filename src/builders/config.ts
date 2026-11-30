@@ -106,7 +106,7 @@ function buildRuleProviders(
 }
 
 /**
- * 为 Stash 客户端在启用 `quic=true` 时按节点补充 `block-quic: off`：
+ * 为 Stash 客户端在启用 `quic=true` 时按节点补充 `block-quic: false`：
  * - Stash 默认在节点层阻止 QUIC 出站，仅移除规则拦截仍无法放行；
  * - 仅对显式支持 UDP 转发（`udp: true`）且非 Tailscale 的节点生效；
  * - 若上游节点已单独配置 `block-quic`，则原样保留不覆盖。
@@ -118,7 +118,7 @@ function buildProxies(nodes: ProxyNode[], flags: FeatureFlags): ProxyNode[] {
         if (node.udp !== true || node.type === "tailscale" || node["block-quic"] !== undefined) {
             return node;
         }
-        return { ...node, "block-quic": "off" };
+        return { ...node, "block-quic": false };
     });
 }
 

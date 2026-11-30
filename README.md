@@ -25,7 +25,7 @@ Stash 本身不直接运行 Clash 风格的本地 JS 覆写脚本，推荐配合
 2. 使用 Stash 客户端从 Sub-Store 更新订阅时，脚本会自动读取请求头中的 `User-Agent`：只要识别为 Stash，便会自动启用一整套 Stash 专属优化：
    - **Smart 智能策略组**：各国家/地区代理组与「低倍率节点」组**始终强制输出为 `type: smart`**（覆盖任何显式传入的 `grouptype` 或 `loadbalance` 参数），「自动选择」与「故障转移」组启用 `lazy: true` 与 `interval: 300` 以节省电量。
    - **移动端轻量化 DNS**：仅输出 `enhanced-mode`、`nameserver`（国内传统 UDP DNS `223.5.5.5`、`119.29.29.29`）和 `fake-ip-filter`，省略 Stash 自动处理的 `ipv6`、`enable` 以及无需使用的 `default-nameserver`、`proxy-server-nameserver`、`prefer-h3`、`respect-rules`。
-   - **QUIC 拦截与放行优化**：未开启 `quic=true` 时，在直连修复规则之后插入 `SCRIPT,quic,REJECT-DROP,no-track` 并自动生成 `script.shortcuts.quic`，既不影响国内直连，也能避免连接风暴与请求日志刷屏；显式开启 `quic=true` 时除移除该拦截规则外，还会自动为携带 `udp: true` 且未单独配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: off`（覆盖 Stash 节点层默认阻止 QUIC 出站的行为，同时尊重上游节点自定义配置）。
+   - **QUIC 拦截与放行优化**：未开启 `quic=true` 时，在直连修复规则之后插入 `SCRIPT,quic,REJECT-DROP,no-track` 并自动生成 `script.shortcuts.quic`，既不影响国内直连，也能避免连接风暴与请求日志刷屏；显式开启 `quic=true` 时除移除该拦截规则外，还会自动为携带 `udp: true` 且未单独配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`（覆盖 Stash 节点层默认阻止 QUIC 出站的行为，同时尊重上游节点自定义配置）。
    - **贴合 Stash 配置样例**：剥离 `rule-providers` 中的 Mihomo 字段 `type`/`path`、省略 `GLOBAL` 策略组，并跳过 `sniffer`、`tun`、`geodata-mode`、`geo-auto-update`、`geo-update-interval`、`geox-url` 等仅 Mihomo 使用的配置块（未显式传 `full=true` 时也不输出裸核运行参数）。
 3. 若不使用动态脚本，也可直接选用静态生成的 `gt-3` 系列 YAML 配置（见下文「关于自动生成的 YAML 格式覆写」）。
 

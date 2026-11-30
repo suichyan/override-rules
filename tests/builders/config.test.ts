@@ -476,23 +476,23 @@ describe("assembleConfig", () => {
         assert.equal(withFull["external-controller"], "127.0.0.1:9090");
     });
 
-    it("Stash UA 且 quic=true 时仅为支持 UDP 且未自定义 block-quic 的节点注入 block-quic: off", () => {
+    it("Stash UA 且 quic=true 时仅为支持 UDP 且未自定义 block-quic 的节点注入 block-quic: false", () => {
         const stashOpt = { userAgent: "Stash/5.1.0" };
         const proxiesConfig: ClashConfig = {
             proxies: [
                 { name: "香港01", type: "vless", udp: true },
                 { name: "香港02", type: "vless", udp: false },
                 { name: "美国01", type: "vmess" },
-                { name: "美国02", type: "trojan", udp: true, "block-quic": "on" },
+                { name: "美国02", type: "trojan", udp: true, "block-quic": true },
                 { name: "Tailscale出口", type: "tailscale", udp: true },
             ],
         };
 
         const stashQuicOn = run({ quic: "true" }, proxiesConfig, stashOpt);
-        assert.equal(stashQuicOn.proxies?.[0]["block-quic"], "off");
+        assert.equal(stashQuicOn.proxies?.[0]["block-quic"], false);
         assert.equal(stashQuicOn.proxies?.[1]["block-quic"], undefined);
         assert.equal(stashQuicOn.proxies?.[2]["block-quic"], undefined);
-        assert.equal(stashQuicOn.proxies?.[3]["block-quic"], "on");
+        assert.equal(stashQuicOn.proxies?.[3]["block-quic"], true);
         assert.equal(stashQuicOn.proxies?.[4]["block-quic"], undefined);
 
         // Stash 默认 quic=false 与非 Stash 客户端均不注入 block-quic
