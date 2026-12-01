@@ -44,17 +44,16 @@ export function buildRules({
 
     const adblockRules: string[] = [];
     if (adblockSource > 0) {
-        adblockRules.push(
-            ruleSet("ADBlock", PROXY_GROUPS.AD_BLOCK, isStash ? ["no-track"] : undefined)
-        );
         if (isStash) {
+            adblockRules.push(ruleSet("ADBlock", "REJECT", ["pre-matching", "no-track"]));
             adblockRules.push(
                 ...STASH_INLINE_ADDITIONAL_FILTER_RULES.map(
-                    (rule) => `${rule},${PROXY_GROUPS.AD_BLOCK},no-track`
+                    (rule) => `${rule},REJECT,pre-matching,no-track`
                 )
             );
         } else {
-            adblockRules.push(ruleSet("AdditionalFilter", PROXY_GROUPS.AD_BLOCK));
+            adblockRules.push(ruleSet("ADBlock", "REJECT"));
+            adblockRules.push(ruleSet("AdditionalFilter", "REJECT"));
         }
     }
 
@@ -68,36 +67,21 @@ export function buildRules({
         hasTailscale ? `DOMAIN-SUFFIX,ts.net,${PROXY_GROUPS.TAILSCALE}` : null,
         isStash ? `GEOIP,LAN,DIRECT,no-resolve` : `GEOIP,private,DIRECT,no-resolve`,
         ...adblockRules,
-        ruleSet("SogouInput", PROXY_GROUPS.SOGOU_INPUT),
         ...steamFixRules,
         `GEOSITE,google-play@cn,DIRECT`,
         `GEOSITE,microsoft@cn,DIRECT`,
         quicBlockRule,
-        `DOMAIN-SUFFIX,truthsocial.com,${PROXY_GROUPS.TRUTH_SOCIAL}`,
         ruleSet("StaticResources", PROXY_GROUPS.STATIC_RESOURCES),
         ruleSet("CDNResources", PROXY_GROUPS.STATIC_RESOURCES),
         ruleSet("AdditionalCDNResources", PROXY_GROUPS.STATIC_RESOURCES),
-        `GEOSITE,category-cryptocurrency,${PROXY_GROUPS.CRYPTO}`,
         `GEOSITE,category-finance,${PROXY_GROUPS.FINANCE}`,
-        `GEOSITE,category-ai-!cn,${PROXY_GROUPS.AI_SERVICE}`,
         `GEOSITE,bilibili,${PROXY_GROUPS.BILIBILI}`,
         `GEOSITE,youtube,${PROXY_GROUPS.YOUTUBE}`,
         `GEOSITE,telegram,${PROXY_GROUPS.TELEGRAM}`,
         `GEOIP,telegram,${PROXY_GROUPS.TELEGRAM},no-resolve`,
-        `GEOSITE,xbox,${PROXY_GROUPS.XBOX}`,
-        `GEOSITE,github,${PROXY_GROUPS.GITHUB}`,
-        `GEOSITE,netflix,${PROXY_GROUPS.NETFLIX}`,
-        `GEOSITE,twitch,${PROXY_GROUPS.TWITCH}`,
-        `GEOIP,netflix,${PROXY_GROUPS.NETFLIX},no-resolve`,
-        `GEOSITE,spotify,${PROXY_GROUPS.SPOTIFY}`,
-        `GEOSITE,bahamut,${PROXY_GROUPS.BAHAMUT}`,
-        `GEOSITE,pikpak,${PROXY_GROUPS.PIKPAK}`,
         `GEOSITE,twitter,${PROXY_GROUPS.TWITTER}`,
         ruleSet("EHentai", PROXY_GROUPS.EHENTAI),
-        ruleSet("TikTok", PROXY_GROUPS.TIKTOK),
-        `GEOSITE,apple,${PROXY_GROUPS.APPLE}`,
         `GEOSITE,microsoft,${PROXY_GROUPS.MICROSOFT}`,
-        `GEOSITE,google,${PROXY_GROUPS.GOOGLE}`,
         `GEOSITE,cn,DIRECT`,
         `GEOSITE,geolocation-!cn,${PROXY_GROUPS.SELECT}`,
         `GEOIP,cn,DIRECT`,

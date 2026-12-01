@@ -90,17 +90,20 @@ describe("assembleConfig", () => {
         assert.equal(result["mixed-port"], undefined);
     });
 
-    it("无地区组时三大主组直接使用节点（回归 #64）", () => {
+    it("无地区组时主组直接使用节点（回归 #64）", () => {
         const result = run({}, { proxies: [{ name: "NodeA" }, { name: "NodeB" }] });
 
-        // 展平后没有 AUTO / FALLBACK 的相互嵌套，也不再生成「手动选择」组。
+        // 展平后没有 FALLBACK 的相互嵌套，也不再生成「手动选择」组。
         assert.deepEqual(group(result, PROXY_GROUPS.SELECT)?.proxies, ["NodeA", "NodeB", "DIRECT"]);
-        assert.deepEqual(group(result, PROXY_GROUPS.AUTO)?.proxies, ["NodeA", "NodeB"]);
         assert.deepEqual(group(result, PROXY_GROUPS.FALLBACK)?.proxies, ["NodeA", "NodeB"]);
         assert.equal(group(result, PROXY_GROUPS.MANUAL), undefined);
 
         // 服务组也直接使用展平节点，不再引用「选择代理」。
-        assert.deepEqual(group(result, PROXY_GROUPS.GOOGLE)?.proxies, ["NodeA", "NodeB", "DIRECT"]);
+        assert.deepEqual(group(result, PROXY_GROUPS.YOUTUBE)?.proxies, [
+            "NodeA",
+            "NodeB",
+            "DIRECT",
+        ]);
         assert.deepEqual(group(result, PROXY_GROUPS.FINANCE)?.proxies, [
             "DIRECT",
             "NodeA",
@@ -140,7 +143,7 @@ describe("assembleConfig", () => {
         assert.deepEqual(group(result, PROXY_GROUPS.LOW_COST)?.proxies, ["香港 0.2x 大流量"]);
         assert.deepEqual(group(result, "香港节点")?.proxies, ["香港01", "香港02"]);
         // 其他服务组仍保持正常顺序，低倍率组只移动一次。
-        assert.deepEqual(group(result, PROXY_GROUPS.GOOGLE)?.proxies, [
+        assert.deepEqual(group(result, PROXY_GROUPS.YOUTUBE)?.proxies, [
             PROXY_GROUPS.SELECT,
             "香港节点",
             "美国节点",
@@ -159,7 +162,7 @@ describe("assembleConfig", () => {
             "NodeB 0.2x 大流量",
             "DIRECT",
         ]);
-        assert.deepEqual(group(result, PROXY_GROUPS.GOOGLE)?.proxies, [
+        assert.deepEqual(group(result, PROXY_GROUPS.YOUTUBE)?.proxies, [
             "NodeA",
             "NodeB 0.2x 大流量",
             PROXY_GROUPS.LOW_COST,
@@ -173,9 +176,8 @@ describe("assembleConfig", () => {
 
         assert.deepEqual(group(result, PROXY_GROUPS.SELECT)?.proxies, ["DIRECT"]);
         assert.equal(group(result, PROXY_GROUPS.MANUAL), undefined);
-        assert.deepEqual(group(result, PROXY_GROUPS.AUTO)?.proxies, ["DIRECT"]);
         assert.deepEqual(group(result, PROXY_GROUPS.FALLBACK)?.proxies, ["DIRECT"]);
-        assert.deepEqual(group(result, PROXY_GROUPS.GOOGLE)?.proxies, ["DIRECT"]);
+        assert.deepEqual(group(result, PROXY_GROUPS.YOUTUBE)?.proxies, ["DIRECT"]);
         assert.deepEqual(group(result, PROXY_GROUPS.FINANCE)?.proxies, ["DIRECT"]);
 
         for (const item of groups) {
@@ -196,7 +198,7 @@ describe("assembleConfig", () => {
         ]);
         assert.deepEqual(group(result, PROXY_GROUPS.FALLBACK)?.proxies, [PROXY_GROUPS.LANDING]);
         assert.equal(group(result, PROXY_GROUPS.MANUAL), undefined);
-        assert.deepEqual(group(result, PROXY_GROUPS.GOOGLE)?.proxies, [
+        assert.deepEqual(group(result, PROXY_GROUPS.YOUTUBE)?.proxies, [
             PROXY_GROUPS.LANDING,
             "DIRECT",
         ]);
@@ -226,10 +228,10 @@ describe("assembleConfig", () => {
         assert.equal(group(result, PROXY_GROUPS.SELECT)?.["exclude-filter"], "^(?:落地A)$");
         assert.equal(group(result, PROXY_GROUPS.SELECT)?.["include-all"], true);
 
-        const google = group(result, PROXY_GROUPS.GOOGLE);
-        assert.equal(google?.["include-all"], true);
-        assert.equal(google?.["exclude-filter"], "^(?:落地A)$");
-        assert.deepEqual(google?.proxies, [PROXY_GROUPS.LANDING, PROXY_GROUPS.LOW_COST, "DIRECT"]);
+        const youtube = group(result, PROXY_GROUPS.YOUTUBE);
+        assert.equal(youtube?.["include-all"], true);
+        assert.equal(youtube?.["exclude-filter"], "^(?:落地A)$");
+        assert.deepEqual(youtube?.proxies, [PROXY_GROUPS.LANDING, PROXY_GROUPS.LOW_COST, "DIRECT"]);
         assert.deepEqual(group(result, PROXY_GROUPS.FINANCE)?.proxies, [
             "DIRECT",
             PROXY_GROUPS.LANDING,
@@ -242,26 +244,10 @@ describe("assembleConfig", () => {
         const allGroupNames = (result["proxy-groups"] ?? []).map((item) => item.name);
 
         assert.ok(!allGroupNames.includes("台湾节点"));
-        assert.deepEqual(group(result, PROXY_GROUPS.BAHAMUT)?.proxies, [
-            "台湾01",
-            "台湾02",
-            "DIRECT",
-        ]);
         assert.deepEqual(group(result, PROXY_GROUPS.BILIBILI)?.proxies, [
             "DIRECT",
             "台湾01",
             "台湾02",
-        ]);
-    });
-
-    it("只有美国时 Truth Social 不引用未生成的地区组", () => {
-        const result = run({}, { proxies: [{ name: "美国01" }, { name: "美国02" }] });
-
-        assert.ok(!(result["proxy-groups"] ?? []).some((item) => item.name === "美国节点"));
-        assert.deepEqual(group(result, PROXY_GROUPS.TRUTH_SOCIAL)?.proxies, [
-            "美国01",
-            "美国02",
-            "DIRECT",
         ]);
     });
 
@@ -324,9 +310,8 @@ describe("assembleConfig", () => {
 
         assert.equal(group(result, PROXY_GROUPS.MANUAL), undefined);
         assert.deepEqual(group(result, PROXY_GROUPS.SELECT)?.proxies, ["香港01", "DIRECT"]);
-        assert.deepEqual(group(result, PROXY_GROUPS.AUTO)?.proxies, ["香港01"]);
         assert.deepEqual(group(result, PROXY_GROUPS.FALLBACK)?.proxies, ["香港01"]);
-        assert.deepEqual(group(result, PROXY_GROUPS.GOOGLE)?.proxies, ["香港01", "DIRECT"]);
+        assert.deepEqual(group(result, PROXY_GROUPS.YOUTUBE)?.proxies, ["香港01", "DIRECT"]);
         assert.equal(group(result, PROXY_GROUPS.TAILSCALE)?.hidden, true);
     });
 
@@ -391,14 +376,13 @@ describe("assembleConfig", () => {
 
         const expected = "^(?:落地A|Tailscale出口)$";
         assert.equal(group(result, PROXY_GROUPS.SELECT)?.["exclude-filter"], expected);
-        assert.equal(group(result, PROXY_GROUPS.GOOGLE)?.["exclude-filter"], expected);
+        assert.equal(group(result, PROXY_GROUPS.YOUTUBE)?.["exclude-filter"], expected);
         assert.equal(group(result, PROXY_GROUPS.TAILSCALE)?.hidden, true);
     });
 
     it("引用同一份规则集与 Geo 数据源（非 Stash）", () => {
         const result = run({}, CONFIG);
         const providers = result["rule-providers"] ?? {};
-        assert.equal(providers.SogouInput, ruleSets.SogouInput);
         assert.equal(providers.StaticResources, ruleSets.StaticResources);
         assert.equal(result["geodata-mode"], true);
         assert.equal(result["geo-auto-update"], true);
@@ -430,7 +414,6 @@ describe("assembleConfig", () => {
             assert.equal(group(result, "香港节点")?.type, "smart");
             assert.equal(group(result, "美国节点")?.type, "smart");
             assert.equal(group(result, PROXY_GROUPS.LOW_COST)?.type, "smart");
-            assert.equal(group(result, PROXY_GROUPS.AUTO)?.type, "url-test");
             assert.equal(group(result, PROXY_GROUPS.FALLBACK)?.type, "fallback");
             assert.equal(group(result, PROXY_GROUPS.SELECT)?.type, "select");
         }
@@ -468,14 +451,9 @@ describe("assembleConfig", () => {
         assert.equal("geox-url" in result, false);
         assert.equal("mixed-port" in result, false);
         assert.equal(group(result, PROXY_GROUPS.GLOBAL), undefined);
-        assert.deepEqual(group(result, PROXY_GROUPS.AD_BLOCK)?.proxies, [
-            "REJECT",
-            "REJECT-DROP",
-            "REJECT-TINYGIF",
-            "DIRECT",
-        ]);
+        assert.equal(group(result, "广告拦截"), undefined);
         assert.ok(result.rules?.includes("GEOIP,LAN,DIRECT,no-resolve"));
-        assert.ok(result.rules?.includes("RULE-SET,ADBlock,广告拦截,no-track"));
+        assert.ok(result.rules?.includes("RULE-SET,ADBlock,REJECT,pre-matching,no-track"));
 
         const providers = result["rule-providers"] ?? {};
         const adBlockProvider = providers.ADBlock;
@@ -571,23 +549,13 @@ describe("assembleConfig", () => {
         assert.equal(group(result, "香港节点")?.type, "smart");
         assert.equal(group(result, "美国节点")?.type, "smart");
         assert.equal(group(result, PROXY_GROUPS.LOW_COST)?.type, "smart");
-        assert.equal(group(result, PROXY_GROUPS.AUTO)?.type, "url-test");
+        assert.equal(group(result, PROXY_GROUPS.FALLBACK)?.type, "fallback");
         assert.equal(result.script?.shortcuts?.quic, "network == 'udp' and dst_port == 443");
         assert.deepEqual(
             [...(result.dns?.nameserver ?? [])],
             ["https://dns.alidns.com/dns-query#h3=true", "https://doh.pub/dns-query"]
         );
         assert.equal("sniffer" in result, false);
-    });
-
-    it("adblock=0 时广告拦截组隐藏", () => {
-        const result = run({ adblock: "0" }, CONFIG);
-        assert.equal(group(result, PROXY_GROUPS.AD_BLOCK)?.hidden, true);
-    });
-
-    it("adblock>0 时广告拦截组可见", () => {
-        const result = run({ adblock: "2" }, CONFIG);
-        assert.equal(group(result, PROXY_GROUPS.AD_BLOCK)?.hidden, undefined);
     });
 
     it("adblock=0 时 rule-providers 不包含广告规则集", () => {

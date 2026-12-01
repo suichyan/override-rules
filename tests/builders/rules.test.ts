@@ -82,18 +82,25 @@ describe("buildRules", () => {
 
     it("adblock=0 时不包含任何广告拦截规则", () => {
         const rules = buildRules({ quicEnabled: true, hasTailscale: false, adblockSource: 0 });
-        assert.ok(!rules.some((rule) => rule.includes("广告拦截")));
+        assert.ok(
+            !rules.some(
+                (rule) =>
+                    rule.includes("ADBlock") ||
+                    rule.includes("AdditionalFilter") ||
+                    rule.includes("tigr1234566.github.io")
+            )
+        );
     });
 
-    it("adblock>0 时统一引用 ADBlock 与 AdditionalFilter", () => {
+    it("adblock>0 时统一引用 ADBlock 与 AdditionalFilter 并直接 REJECT", () => {
         for (const adblockSource of [1, 2, 3] as const) {
             const rules = buildRules({ quicEnabled: true, hasTailscale: false, adblockSource });
-            assert.ok(rules.includes("RULE-SET,ADBlock,广告拦截"));
-            assert.ok(rules.includes("RULE-SET,AdditionalFilter,广告拦截"));
+            assert.ok(rules.includes("RULE-SET,ADBlock,REJECT"));
+            assert.ok(rules.includes("RULE-SET,AdditionalFilter,REJECT"));
         }
     });
 
-    it("isStash 时使用 GEOIP,LAN、为广告拦截添加 no-track 并内联极小规则集", () => {
+    it("isStash 时使用 GEOIP,LAN、为广告拦截添加 REJECT,pre-matching,no-track 并内联极小规则集", () => {
         const rules = buildRules({
             quicEnabled: true,
             hasTailscale: false,
@@ -103,11 +110,11 @@ describe("buildRules", () => {
 
         assert.ok(rules.includes("GEOIP,LAN,DIRECT,no-resolve"));
         assert.ok(!rules.includes("GEOIP,private,DIRECT,no-resolve"));
-        assert.ok(rules.includes("RULE-SET,ADBlock,广告拦截,no-track"));
+        assert.ok(rules.includes("RULE-SET,ADBlock,REJECT,pre-matching,no-track"));
         assert.ok(!rules.some((rule) => rule.includes("RULE-SET,AdditionalFilter")));
         assert.ok(!rules.some((rule) => rule.includes("RULE-SET,SteamFix")));
-        assert.ok(rules.includes("DOMAIN,tigr1234566.github.io,广告拦截,no-track"));
-        assert.ok(rules.includes("DOMAIN,rezvorck.github.io,广告拦截,no-track"));
+        assert.ok(rules.includes("DOMAIN,tigr1234566.github.io,REJECT,pre-matching,no-track"));
+        assert.ok(rules.includes("DOMAIN,rezvorck.github.io,REJECT,pre-matching,no-track"));
         assert.ok(rules.includes("DOMAIN,steamcdn-a.akamaihd.net,DIRECT"));
         assert.ok(rules.includes("DOMAIN-SUFFIX,cm.steampowered.com,DIRECT"));
         assert.ok(rules.includes("DOMAIN-SUFFIX,steamserver.net,DIRECT"));
@@ -118,6 +125,10 @@ describe("buildRules", () => {
             adblockSource: 0,
             isStash: true,
         });
-        assert.ok(!noAdRules.some((rule) => rule.includes("广告拦截")));
+        assert.ok(
+            !noAdRules.some(
+                (rule) => rule.includes("ADBlock") || rule.includes("tigr1234566.github.io")
+            )
+        );
     });
 });

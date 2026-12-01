@@ -130,7 +130,6 @@ function buildGroupedBaseLists({
 
     return {
         defaultSelector: buildList<ProxyGroupCandidate>(
-            PROXY_GROUPS.AUTO,
             PROXY_GROUPS.FALLBACK,
             landing && PROXY_GROUPS.LANDING,
             suffixedCountryNames,

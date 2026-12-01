@@ -6,7 +6,6 @@ import {
     fallbackGroup,
     selectAllGroup,
     selectGroup,
-    urlTestGroup,
 } from "../../src/domain/proxy-group";
 
 describe("buildGroupByType", () => {
@@ -183,10 +182,6 @@ describe("固定结构代理组", () => {
         assert.deepEqual(selectGroup("n", "i", []).proxies, ["DIRECT"]);
     });
 
-    it("urlTestGroup 空候选回退到 DIRECT", () => {
-        assert.deepEqual(urlTestGroup("n", "i", []).proxies, ["DIRECT"]);
-    });
-
     it("fallbackGroup 空候选回退到 DIRECT", () => {
         assert.deepEqual(fallbackGroup("n", "i", []).proxies, ["DIRECT"]);
     });
@@ -195,22 +190,6 @@ describe("固定结构代理组", () => {
         const group = selectGroup("n", "i", [], true);
         assert.deepEqual(Object.keys(group), ["name", "icon", "type", "include-all"]);
         assert.equal(group.proxies, undefined);
-    });
-
-    it("urlTestGroup 键顺序", () => {
-        const group = urlTestGroup("n", "i", ["a"]);
-        assert.equal(group.interval, 300);
-        assert.equal(group.lazy, true);
-        assert.deepEqual(Object.keys(group), [
-            "name",
-            "icon",
-            "type",
-            "url",
-            "proxies",
-            "interval",
-            "tolerance",
-            "lazy",
-        ]);
     });
 
     it("fallbackGroup 键顺序", () => {

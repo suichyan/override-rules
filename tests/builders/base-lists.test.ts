@@ -41,7 +41,6 @@ describe("buildBaseLists", () => {
 
         assert.deepEqual(lists.defaultFallback, [PROXY_GROUPS.LANDING, "香港节点"]);
         assert.deepEqual(lists.defaultSelector, [
-            PROXY_GROUPS.AUTO,
             PROXY_GROUPS.FALLBACK,
             PROXY_GROUPS.LANDING,
             "香港节点",

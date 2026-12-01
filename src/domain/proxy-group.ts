@@ -11,7 +11,6 @@ import type {
     ProxyGroupCandidate,
     ProxyGroupNodeSource,
     SelectProxyGroup,
-    UrlTestProxyGroup,
 } from "../types/proxy";
 
 interface BuildGroupByTypeInput {
@@ -141,24 +140,6 @@ export function selectAllGroup(
         type: "select",
         "include-all": true,
         ...(excludeFilter ? { "exclude-filter": excludeFilter } : {}),
-    };
-}
-
-/** 构造一个自动测速的代理组。 */
-export function urlTestGroup(
-    name: string,
-    icon: string,
-    candidates: ProxyGroupCandidate[]
-): UrlTestProxyGroup {
-    return {
-        name,
-        icon,
-        type: "url-test",
-        url: SPEEDTEST_URL,
-        ...normalizeNodeSource(candidates),
-        interval: 300,
-        tolerance: 20,
-        lazy: true,
     };
 }
 

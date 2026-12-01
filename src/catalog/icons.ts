@@ -15,9 +15,6 @@ const SELF = `${CDN_URL}/gh/powerfullz/override-rules@master/icons`;
 /** shindgewongxj/WHATSINStash 图标集。 */
 const STASH = `${CDN_URL}/gh/shindgewongxj/WHATSINStash@master/icon`;
 
-/** Orz-3/mini 彩色图标集。 */
-const MINI = `${CDN_URL}/gh/Orz-3/mini@master/Color`;
-
 /** 各代理组对应的图标 URL。 */
 export const ICONS = {
     select: `${QURE}/Proxy.png`,
@@ -25,31 +22,15 @@ export const ICONS = {
     frontProxy: `${QURE}/Area.png`,
     landing: `${QURE}/Airport.png`,
     staticResources: `${QURE}/Cloudflare.png`,
-    aiService: `${QURE}/ChatGPT.png`,
-    crypto: `${QURE}/Cryptocurrency_1.png`,
     finance: `${SELF}/Nasdaq.png`,
-    apple: `${QURE}/Apple_2.png`,
-    google: `${MINI}/Google.png`,
     microsoft: `${SELF}/Microsoft_Copilot.png`,
-    xbox: `${QURE}/Xbox.png`,
-    github: `${QURE}/GitHub.png`,
     bilibili: `${QURE}/bilibili.png`,
-    bahamut: `${QURE}/Bahamut.png`,
     youtube: `${QURE}/YouTube.png`,
-    twitch: `${QURE}/Twitch.png`,
-    netflix: `${QURE}/Netflix.png`,
-    tiktok: `${QURE}/TikTok.png`,
-    spotify: `${QURE}/Spotify.png`,
     telegram: `${SELF}/Telegram.png`,
     twitter: `${QURE}/Twitter.png`,
-    truthSocial: `${SELF}/Truth_Social.png`,
     ehentai: `${SELF}/Ehentai.png`,
-    pikpak: `${SELF}/PikPak.png`,
-    sogouInput: `${SELF}/Sougou.png`,
     tailscale: `${SELF}/Tailscale.png`,
-    adBlock: `${QURE}/AdBlack.png`,
     final: `${QURE}/Final.png`,
-    auto: `${QURE}/Auto.png`,
     fallback: `${QURE}/Available_1.png`,
     lowCost: `${QURE}/Lab.png`,
     global: `${QURE}/Global.png`,

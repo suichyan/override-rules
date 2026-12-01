@@ -30,7 +30,7 @@ export interface SelectProxyGroup extends BaseProxyGroup {
     type: "select";
 }
 
-export interface UrlTestProxyGroup extends BaseProxyGroup {
+interface UrlTestProxyGroup extends BaseProxyGroup {
     type: "url-test";
     url: string;
     interval: number;
