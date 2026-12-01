@@ -69,7 +69,7 @@ flowchart TD
 | `src/args/schema.ts` | URL 参数默认值的唯一来源 | `ARG_DEFAULTS` |
 | `src/args/parse.ts` | URL 参数解析与默认值回填 | `buildFeatureFlags()` |
 | `src/catalog/endpoints.ts` | CDN 与测速端点 | `CDN_URL`, `SPEEDTEST_URL` |
-| `src/catalog/dns.ts` | DNS 默认服务器与 fake-ip 过滤域名 | `STASH_NAMESERVERS`, `MIHOMO_DOH_NAMESERVERS`, `MIHOMO_PROXY_NAMESERVERS`, `FAKE_IP_FILTER` |
+| `src/catalog/dns.ts` | DNS 默认服务器与 fake-ip 过滤域名 | `BOOTSTRAP_NAMESERVERS`, `DOMESTIC_DOH_NAMESERVERS`, `MIHOMO_PROXY_NAMESERVERS`, `FAKE_IP_FILTER` |
 | `src/catalog/icons.ts` | 代理组图标集中定义 | `ICONS` |
 | `src/catalog/group-names.ts` | 代理组名称与命名辅助 | `PROXY_GROUPS`, `NODE_SUFFIX`, `countryGroupName()` |
 | `src/catalog/countries.ts` | 国家/地区元数据；派生匹配正则 | `countriesMeta`, `countryRegexMap`, `countryExcludeRegexMap` |
@@ -162,7 +162,7 @@ flowchart TD
 
 - 始终保留上游 `hosts`；
 - 在生成 DNS 配置后，合并上游的 `nameserver-policy`、`proxy-server-nameserver-policy`、`proxy-server-nameserver`、`fake-ip-filter`（列表字段会去重）和 `listen`；
-- **客户端差异化**：普通 Mihomo 环境采用国内外分流防泄露 DNS——默认 `nameserver` 使用经「选择代理」出站的境外纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），`proxy-server-nameserver`、`direct-nameserver` 及 `nameserver-policy["geosite:cn,private"]` 使用国内 DoH（`doh.pub`、`dns.alidns.com`）与 `prefer-h3`；检测到 Stash UA（`isStash: true`）时切换为精简国内 UDP DNS（`223.5.5.5`、`119.29.29.29`），将内网规则改为 `GEOIP,LAN,DIRECT,no-resolve`，为「广告拦截」组增加 `REJECT-TINYGIF` 并为广告规则追加 `no-track`，原生保留 `domain` 类型 `.mrs` 去广告规则集并内联极小的 `AdditionalFilter`/`SteamFix` 规则，将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`（开启 `quic=true` 时自动为带 `udp: true` 且未显式配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`），同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段；
+- **客户端差异化**：普通 Mihomo 环境采用国内外分流防泄露 DNS——`default-nameserver` 使用纯 IP 加密 DoH（`https://223.5.5.5/dns-query`、`https://1.12.12.12/dns-query`），默认 `nameserver` 使用经「选择代理」出站的境外纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），`proxy-server-nameserver`、`direct-nameserver` 及 `nameserver-policy["geosite:cn,private"]` 使用国内 DoH（`doh.pub`、`dns.alidns.com`）并开启 `prefer-h3` 与 `direct-nameserver-follow-policy: true`；检测到 Stash UA（`isStash: true`）时切换为精简加密 DNS（`default-nameserver` 使用上述纯 IP DoH，`nameserver` 与 `proxy-server-nameserver` 使用国内 DoH，不输出 `ipv6` 由 Stash 按网络自动判定），同时若无有效 `proxy-server-nameserver` 则跳过继承 `proxy-server-nameserver-policy`；Stash 模式还将内网规则改为 `GEOIP,LAN,DIRECT,no-resolve`，为「广告拦截」组增加 `REJECT-TINYGIF` 并为广告规则追加 `no-track`，原生保留 `domain` 类型 `.mrs` 去广告规则集并内联极小的 `AdditionalFilter`/`SteamFix` 规则，将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`（开启 `quic=true` 时自动为带 `udp: true` 且未显式配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`），同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段；
 - 脚本生成的 DNS 核心设置（如增强模式、IPv6 开关和默认 DNS 列表）保持优先级。
 
 这样既能维持脚本的统一 DNS 行为，也能保留订阅提供方针对特定域名的策略。
