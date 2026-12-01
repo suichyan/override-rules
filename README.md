@@ -134,7 +134,7 @@ https://cdn.jsdelivr.net/gh/suichyan/override-rules@v2.11.1/yamls/config_gt-0_ad
 
 - **Smart 智能策略组**：各国家/地区组与「低倍率节点」组始终强制输出 `type: smart`（需 **Stash 5.1+**，覆盖显式传入的 `grouptype` / `loadbalance`）；「自动选择」与「故障转移」设为 `lazy: true`、`interval: 300` 以节省电量；「广告拦截」组额外提供 `REJECT-TINYGIF` 选项。
 - **规则与规则集优化**：内网规则改用 Stash 的 `GEOIP,LAN,DIRECT,no-resolve`；广告拦截规则自动附带 `no-track` 避免连接记录刷屏；原生保留 `.mrs` 去广告规则集，并将极小的 `AdditionalFilter`、`SteamFix` 规则直接内联以减少 `classical` 规则集开销。
-- **精简加密 DNS**：默认 `fake-ip` 模式下统一使用纯 IP 国内 DoH（`https://223.5.5.5/dns-query`、`https://1.12.12.12/dns-query`，不加 `#h3=true`）作为 `default-nameserver`、`nameserver` 与 `proxy-server-nameserver`，配合 `fake-ip-filter`，省略 `ipv6`（交由 Stash 按网络自动决定）、`follow-rule` 与其余 Mihomo 专属字段，免域名引导且兼顾防劫持、长连接稳定性、移动端功耗与上游 `proxy-server-nameserver-policy` 兼容性。
+- **精简加密 DNS**：默认 `fake-ip` 模式下使用纯 IP 加密 `default-nameserver`（`https://223.5.5.5/dns-query#h3=true`、`https://1.12.12.12/dns-query`）、国内加密 `nameserver` / `proxy-server-nameserver`（阿里 DoH3 `https://dns.alidns.com/dns-query#h3=true` 与腾讯 DoH `https://doh.pub/dns-query`）与 `fake-ip-filter`，省略 `ipv6`（交由 Stash 按网络自动决定）、`follow-rule` 与其余 Mihomo 专属字段，兼顾 QUIC 低延迟、防劫持、移动端功耗与上游 `proxy-server-nameserver-policy` 兼容性。
 - **QUIC 处理**：默认在直连修复规则后插入 `SCRIPT,quic,REJECT-DROP,no-track` 并生成 `script.shortcuts.quic`，既不拦国内直连也不刷日志；显式开启 `quic=true` 时移除该拦截，并为携带 `udp: true` 且未单独配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`。
 - **贴合 Stash 配置**：剥离 `rule-providers` 中的 `type`/`path`、省略 `GLOBAL` 组，跳过 `sniffer`、`tun`、`geodata-mode`、`geo-auto-update`、`geo-update-interval`、`geox-url` 等仅 Mihomo 使用的配置块（未显式传 `full=true` 时也不输出裸核运行参数）。
 
@@ -145,7 +145,7 @@ https://cdn.jsdelivr.net/gh/suichyan/override-rules@v2.11.1/yamls/config_gt-0_ad
 
 Mihomo 环境下采用国内外 DNS 分流，兼顾防泄露与解析速度：
 
-- **国内与直连域名**：`default-nameserver`、`proxy-server-nameserver`、`direct-nameserver` 与 `nameserver-policy` 中的 `geosite:cn,private` 均统一使用纯 IP 国内 DoH（`https://223.5.5.5/dns-query`、`https://1.12.12.12/dns-query`）并开启 `prefer-h3: true` 与 `direct-nameserver-follow-policy: true`，免去域名引导跳数，保证防冷启动劫持、国内 CDN 就近调度、节点域名直连解析不死循环且直连流量遵循上游自定义的 `nameserver-policy`。
+- **国内与直连域名**：`default-nameserver` 使用纯 IP 加密 DoH（`https://223.5.5.5/dns-query`、`https://1.12.12.12/dns-query`）防冷启动明文劫持；`proxy-server-nameserver`、`direct-nameserver` 与 `nameserver-policy` 中的 `geosite:cn,private` 均使用国内 DoH（`https://doh.pub/dns-query`、`https://dns.alidns.com/dns-query`）并开启 `prefer-h3: true` 与 `direct-nameserver-follow-policy: true`，保证国内 CDN 就近调度、节点域名直连解析不死循环且直连流量遵循上游自定义的 `nameserver-policy`。
 - **境外与未知域名**：默认 `nameserver` 使用经「选择代理」出站的纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`）；默认 `fake-ip` 下常见海外域名由远端节点解析，穿透至 `GEOIP,cn` 的未知域名或 `redir-host` 模式下的海外域名再经代理加密解析。
 - **GeoData 与上游继承**：默认启用 `geodata-mode`（[MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)，每 24 小时自动更新），并自动继承上游订阅的 `nameserver-policy`、`proxy-server-nameserver-policy`、`proxy-server-nameserver`、`fake-ip-filter` 与 `listen`（若最终配置无有效 `proxy-server-nameserver`，会自动跳过 `proxy-server-nameserver-policy`）。
 
