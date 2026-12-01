@@ -21,33 +21,33 @@ describe("buildDns", () => {
         ]);
         assert.deepEqual(dns.nameserver, ["tls://1.1.1.1#选择代理", "tls://8.8.8.8#选择代理"]);
         assert.deepEqual(dns["proxy-server-nameserver"], [
-            "https://doh.pub/dns-query",
-            "https://dns.alidns.com/dns-query",
+            "https://223.5.5.5/dns-query",
+            "https://1.12.12.12/dns-query",
         ]);
         assert.deepEqual(dns["direct-nameserver"], [
-            "https://doh.pub/dns-query",
-            "https://dns.alidns.com/dns-query",
+            "https://223.5.5.5/dns-query",
+            "https://1.12.12.12/dns-query",
         ]);
         assert.equal(dns["direct-nameserver-follow-policy"], true);
         assert.deepEqual(dns["nameserver-policy"], {
-            "geosite:cn,private": ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"],
+            "geosite:cn,private": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"],
         });
     });
 
-    it("isStash 模式输出精简加密 DNS（阿里启用 DoH3，不含 enable/ipv6/direct/policy/prefer-h3/respect-rules）", () => {
+    it("isStash 模式输出精简纯 IP DoH DNS（不含 enable/ipv6/direct/policy/prefer-h3/respect-rules）", () => {
         const dns = buildDns({ fakeIPEnabled: true, ipv6Enabled: true, isStash: true });
         assert.equal(dns["enhanced-mode"], "fake-ip");
         assert.deepEqual(dns["default-nameserver"], [
-            "https://223.5.5.5/dns-query#h3=true",
+            "https://223.5.5.5/dns-query",
             "https://1.12.12.12/dns-query",
         ]);
         assert.deepEqual(dns.nameserver, [
-            "https://dns.alidns.com/dns-query#h3=true",
-            "https://doh.pub/dns-query",
+            "https://223.5.5.5/dns-query",
+            "https://1.12.12.12/dns-query",
         ]);
         assert.deepEqual(dns["proxy-server-nameserver"], [
-            "https://dns.alidns.com/dns-query#h3=true",
-            "https://doh.pub/dns-query",
+            "https://223.5.5.5/dns-query",
+            "https://1.12.12.12/dns-query",
         ]);
         assert.equal("enable" in dns, false);
         assert.equal("ipv6" in dns, false);
@@ -74,8 +74,8 @@ describe("buildDns", () => {
             },
         });
         assert.deepEqual(dns["proxy-server-nameserver"], [
-            "https://dns.alidns.com/dns-query#h3=true",
-            "https://doh.pub/dns-query",
+            "https://223.5.5.5/dns-query",
+            "https://1.12.12.12/dns-query",
         ]);
         assert.deepEqual(dns["proxy-server-nameserver-policy"], {
             "*.provider-a.com": "https://1.1.1.1/dns-query",
@@ -104,7 +104,7 @@ describe("buildDns", () => {
             },
         });
         assert.deepEqual(dns["nameserver-policy"], {
-            "geosite:cn,private": ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"],
+            "geosite:cn,private": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"],
             "geosite:cn": ["223.5.5.5"],
         });
         assert.ok(dns["fake-ip-filter"]?.includes("+.example.org"));
@@ -130,8 +130,8 @@ describe("buildDns", () => {
         });
 
         assert.deepEqual(dns["proxy-server-nameserver"], [
-            "https://doh.pub/dns-query",
-            "https://dns.alidns.com/dns-query",
+            "https://223.5.5.5/dns-query",
+            "https://1.12.12.12/dns-query",
             "223.5.5.5",
             "https://dns.example/dns-query",
         ]);

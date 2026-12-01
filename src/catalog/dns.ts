@@ -96,28 +96,10 @@ export const FAKE_IP_FILTER: readonly string[] = [
     "+.apt-agent.com",
 ];
 
-/** 纯 IP 加密引导 DNS（用于 Mihomo 的 default-nameserver）。 */
-export const BOOTSTRAP_NAMESERVERS: readonly string[] = [
+/** 纯 IP 国内加密 DoH 服务器（免域名引导，同时用于 Mihomo 与 Stash 的国内、引导与代理节点域名解析）。 */
+export const DOMESTIC_DOH_NAMESERVERS: readonly string[] = [
     "https://223.5.5.5/dns-query",
     "https://1.12.12.12/dns-query",
-];
-
-/** Stash 纯 IP 加密引导 DNS（阿里显式开启 DoH3 `#h3=true`，腾讯 DNSPod 保持 DoH）。 */
-export const STASH_BOOTSTRAP_NAMESERVERS: readonly string[] = [
-    "https://223.5.5.5/dns-query#h3=true",
-    "https://1.12.12.12/dns-query",
-];
-
-/** 默认国内 DoH 服务器（用于 Mihomo 国内域名、直连域名与代理节点域名解析）。 */
-export const DOMESTIC_DOH_NAMESERVERS: readonly string[] = [
-    "https://doh.pub/dns-query",
-    "https://dns.alidns.com/dns-query",
-];
-
-/** Stash 国内加密 DNS（阿里显式开启 DoH3 `#h3=true`，腾讯 DNSPod 保持 DoH 作为 TCP/H2 异构备份）。 */
-export const STASH_DOH_NAMESERVERS: readonly string[] = [
-    "https://dns.alidns.com/dns-query#h3=true",
-    "https://doh.pub/dns-query",
 ];
 
 /**
