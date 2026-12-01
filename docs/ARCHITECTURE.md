@@ -78,7 +78,7 @@ flowchart TD
 | `src/catalog/rule-sets.ts` | Rule Provider 注册表（强类型键） | `ruleSets`, `RuleSetKey`, `ruleSet()` |
 | `src/analysis/classify.ts` | 节点多维度分类 | `analyzeNodes()` |
 | `src/analysis/active-countries.ts` | 地区阈值过滤与权重排序 | `getActiveCountryNames()` |
-| `src/domain/proxy-group.ts` | 代理组构造工厂（字段顺序与空候选兜底集中管理） | `buildGroupByType()`, `selectGroup()`, `urlTestGroup()`, `fallbackGroup()` |
+| `src/domain/proxy-group.ts` | 代理组构造工厂（字段顺序与空候选兜底集中管理） | `buildGroupByType()`, `selectGroup()`, `fallbackGroup()` |
 | `src/builders/selectors.ts` | 各策略组的基础候选列表 | `buildBaseLists()` |
 | `src/builders/proxy-groups.ts` | 代理组组装（前置/服务/尾部/地区） | `buildProxyGroups()` |
 | `src/builders/rules.ts` | 路由规则构建 | `buildRules()` |
@@ -126,14 +126,14 @@ flowchart TD
 
 这些分类维度相互独立，构建阶段通过组合它们来生成完整的代理组树。
 
-分类结果还会派生 `regionLayout`：通过 `threshold` 的地区数 ≥ 2 时为 `grouped`，为每个地区生成 `${地区}节点` 组，并保留「手动选择」组；不足 2 个时为 `flattened`，不生成任何地区组，`选择代理`、`自动选择`、`故障转移` 直接引用非落地节点（不含 Tailscale），同时不再生成与 `选择代理` 高度重合的「手动选择」组。服务组同样按 `regionLayout.groupedCountries` 判断目标地区组是否存在，避免引用已展平的地区组；展平模式下服务组的 `defaultProxies` / `defaultProxiesDirect` 也不再引用 `选择代理`，而是直接携带同一份展平节点来源。若存在「低倍率节点」组，「静态资源」组会将其置于候选首位，其余候选保持正常顺序。
+分类结果还会派生 `regionLayout`：通过 `threshold` 的地区数 ≥ 2 时为 `grouped`，为每个地区生成 `${地区}节点` 组，并保留「手动选择」组；不足 2 个时为 `flattened`，不生成任何地区组，`选择代理`、`故障转移` 直接引用非落地节点（不含 Tailscale），同时不再生成与 `选择代理` 高度重合的「手动选择」组。服务组同样按 `regionLayout.groupedCountries` 判断目标地区组是否存在，避免引用已展平的地区组；展平模式下服务组的 `defaultProxies` / `defaultProxiesDirect` 也不再引用 `选择代理`，而是直接携带同一份展平节点来源。若存在「低倍率节点」组，「静态资源」组会将其置于候选首位，其余候选保持正常顺序。
 
 ### Tailscale 集成
 
 当订阅中存在 `type: "tailscale"` 的节点时，脚本会：
 
 - 创建只包含 Tailscale 节点的「Tailscale」代理组（默认 `hidden: true`）；
-- 将 Tailscale 节点从「手动选择」、展平模式下的 `选择代理` / `自动选择` / `故障转移` / 服务组、地区组、低倍率组及「前置代理」等常规候选中排除（`regex=true` 时通过 `exclude-filter` 排除）；
+- 将 Tailscale 节点从「手动选择」、展平模式下的 `选择代理` / `故障转移` / 服务组、地区组、低倍率组及「前置代理」等常规候选中排除（`regex=true` 时通过 `exclude-filter` 排除）；
 - 为 `100.64.0.0/10`、`fd7a:115c:a1e0::/48` 和 `ts.net` 添加定向分流规则；
 - Tailscale 存在时不排除对应地址段，使其能够交由 Tailscale 代理组处理；不存在时则排除这些地址段，避免无效的路由进入 TUN。
 
@@ -162,7 +162,7 @@ flowchart TD
 
 - 始终保留上游 `hosts`；
 - 在生成 DNS 配置后，合并上游的 `nameserver-policy`、`proxy-server-nameserver-policy`、`proxy-server-nameserver`、`fake-ip-filter`（列表字段会去重）和 `listen`；
-- **客户端差异化**：普通 Mihomo 环境采用国内外分流防泄露 DNS——`default-nameserver` 使用纯 IP 加密 DoH（`https://223.5.5.5/dns-query`、`https://1.12.12.12/dns-query`），默认 `nameserver` 使用经「选择代理」出站的境外纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），`proxy-server-nameserver`、`direct-nameserver` 及 `nameserver-policy["geosite:cn,private"]` 使用国内 DoH（`doh.pub`、`dns.alidns.com`）并开启 `prefer-h3` 与 `direct-nameserver-follow-policy: true`；检测到 Stash UA（`isStash: true`）时切换为精简加密 DNS（`default-nameserver` 使用 `https://223.5.5.5/dns-query#h3=true` 与 `https://1.12.12.12/dns-query`，`nameserver` 与 `proxy-server-nameserver` 使用阿里 DoH3 `https://dns.alidns.com/dns-query#h3=true` 与腾讯 DoH `https://doh.pub/dns-query`，不输出 `ipv6` 由 Stash 按网络自动判定），同时若无有效 `proxy-server-nameserver` 则跳过继承 `proxy-server-nameserver-policy`；Stash 模式还将内网规则改为 `GEOIP,LAN,DIRECT,no-resolve`，为「广告拦截」组增加 `REJECT-TINYGIF` 并为广告规则追加 `no-track`，原生保留 `domain` 类型 `.mrs` 去广告规则集并内联极小的 `AdditionalFilter`/`SteamFix` 规则，将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`（开启 `quic=true` 时自动为带 `udp: true` 且未显式配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`），同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段；
+- **客户端差异化**：普通 Mihomo 环境采用国内外分流防泄露 DNS——`default-nameserver` 使用纯 IP 加密 DoH（`https://223.5.5.5/dns-query`、`https://1.12.12.12/dns-query`），默认 `nameserver` 使用经「选择代理」出站的境外纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），`proxy-server-nameserver`、`direct-nameserver` 及 `nameserver-policy["geosite:cn,private"]` 使用国内 DoH（`doh.pub`、`dns.alidns.com`）并开启 `prefer-h3` 与 `direct-nameserver-follow-policy: true`；检测到 Stash UA（`isStash: true`）时切换为精简加密 DNS（`default-nameserver` 使用 `https://223.5.5.5/dns-query#h3=true` 与 `https://1.12.12.12/dns-query`，`nameserver` 与 `proxy-server-nameserver` 使用阿里 DoH3 `https://dns.alidns.com/dns-query#h3=true` 与腾讯 DoH `https://doh.pub/dns-query`，不输出 `ipv6` 由 Stash 按网络自动判定），同时若无有效 `proxy-server-nameserver` 则跳过继承 `proxy-server-nameserver-policy`；Stash 模式还将内网规则改为 `GEOIP,LAN,DIRECT,no-resolve`，不再生成「广告拦截」策略组而对广告规则直接使用 `REJECT,pre-matching,no-track`，原生保留 `domain` 类型 `.mrs` 去广告规则集并内联极小的 `AdditionalFilter`/`SteamFix` 规则，将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`（开启 `quic=true` 时自动为带 `udp: true` 且未显式配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`），同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段；
 - 脚本生成的 DNS 核心设置（如增强模式、IPv6 开关和默认 DNS 列表）保持优先级。
 
 这样既能维持脚本的统一 DNS 行为，也能保留订阅提供方针对特定域名的策略。
