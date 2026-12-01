@@ -436,7 +436,7 @@ describe("assembleConfig", () => {
         }
     });
 
-    it("Stash UA 下精简 Mihomo 专属顶层字段，启用轻量化 UDP DNS 与 SCRIPT QUIC 拦截", () => {
+    it("Stash UA 下精简 Mihomo 专属顶层字段，启用精简加密 DNS 与 SCRIPT QUIC 拦截", () => {
         const stashOpt = { userAgent: "Stash/5.1.0" };
         const result = run({ grouptype: "0", ipv6: "true" }, CONFIG, stashOpt);
 
@@ -444,11 +444,21 @@ describe("assembleConfig", () => {
             shortcuts: { quic: "network == 'udp' and dst_port == 443" },
         });
         assert.ok(result.rules?.includes("SCRIPT,quic,REJECT-DROP,no-track"));
-        assert.deepEqual(result.dns?.nameserver, ["223.5.5.5", "119.29.29.29"]);
+        assert.deepEqual(result.dns?.["default-nameserver"], [
+            "https://223.5.5.5/dns-query",
+            "https://1.12.12.12/dns-query",
+        ]);
+        assert.deepEqual(result.dns?.nameserver, [
+            "https://doh.pub/dns-query",
+            "https://dns.alidns.com/dns-query",
+        ]);
+        assert.deepEqual(result.dns?.["proxy-server-nameserver"], [
+            "https://doh.pub/dns-query",
+            "https://dns.alidns.com/dns-query",
+        ]);
         assert.equal("enable" in (result.dns ?? {}), false);
         assert.equal("ipv6" in (result.dns ?? {}), false);
-        assert.equal("default-nameserver" in (result.dns ?? {}), false);
-        assert.equal("proxy-server-nameserver" in (result.dns ?? {}), false);
+        assert.equal("direct-nameserver" in (result.dns ?? {}), false);
         assert.equal("prefer-h3" in (result.dns ?? {}), false);
         assert.equal("sniffer" in result, false);
         assert.equal("tun" in result, false);
@@ -563,7 +573,10 @@ describe("assembleConfig", () => {
         assert.equal(group(result, PROXY_GROUPS.LOW_COST)?.type, "smart");
         assert.equal(group(result, PROXY_GROUPS.AUTO)?.type, "url-test");
         assert.equal(result.script?.shortcuts?.quic, "network == 'udp' and dst_port == 443");
-        assert.deepEqual([...(result.dns?.nameserver ?? [])], ["223.5.5.5", "119.29.29.29"]);
+        assert.deepEqual(
+            [...(result.dns?.nameserver ?? [])],
+            ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"]
+        );
         assert.equal("sniffer" in result, false);
     });
 

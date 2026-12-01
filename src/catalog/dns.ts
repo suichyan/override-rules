@@ -9,6 +9,7 @@ import { PROXY_GROUPS } from "./group-names";
  */
 export const FAKE_IP_FILTER: readonly string[] = [
     "geosite:connectivity-check",
+    "geosite:private",
     "+.mijia.com",
     "dlg.io.mi.com",
     "localhost.ptlogin2.qq.com",
@@ -95,11 +96,14 @@ export const FAKE_IP_FILTER: readonly string[] = [
     "+.apt-agent.com",
 ];
 
-/** 国内传统 UDP DNS 服务器（同时用于 Mihomo default-nameserver 与 Stash nameserver）。 */
-export const STASH_NAMESERVERS: readonly string[] = ["223.5.5.5", "119.29.29.29"];
+/** 纯 IP 加密引导 DNS（同时用于 Mihomo 与 Stash 3.6+/4.3+ 的 default-nameserver）。 */
+export const BOOTSTRAP_NAMESERVERS: readonly string[] = [
+    "https://223.5.5.5/dns-query",
+    "https://1.12.12.12/dns-query",
+];
 
-/** Mihomo 默认国内 DoH 服务器（用于国内域名、直连域名与代理节点域名解析）。 */
-export const MIHOMO_DOH_NAMESERVERS: readonly string[] = [
+/** 默认国内 DoH 服务器（用于国内域名、直连域名与代理节点域名解析）。 */
+export const DOMESTIC_DOH_NAMESERVERS: readonly string[] = [
     "https://doh.pub/dns-query",
     "https://dns.alidns.com/dns-query",
 ];

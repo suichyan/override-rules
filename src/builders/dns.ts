@@ -3,10 +3,10 @@
  */
 
 import {
+    BOOTSTRAP_NAMESERVERS,
+    DOMESTIC_DOH_NAMESERVERS,
     FAKE_IP_FILTER,
-    MIHOMO_DOH_NAMESERVERS,
     MIHOMO_PROXY_NAMESERVERS,
-    STASH_NAMESERVERS,
 } from "../catalog/dns";
 import type { DnsConfig, DnsPolicyValue } from "../types/clash";
 
@@ -119,10 +119,18 @@ function inheritListFields(
 function inheritDnsFields(generated: DnsConfig, upstream?: Partial<DnsConfig>): DnsConfig {
     if (!isRecord(upstream)) return generated;
 
+    const listFields = inheritListFields(generated, upstream);
+    const policyFields = inheritPolicyFields(generated, upstream);
+    const proxyServerNameserver =
+        listFields["proxy-server-nameserver"] ?? generated["proxy-server-nameserver"];
+    if (!proxyServerNameserver?.length) {
+        delete policyFields["proxy-server-nameserver-policy"];
+    }
+
     return {
         ...generated,
-        ...inheritPolicyFields(generated, upstream),
-        ...inheritListFields(generated, upstream),
+        ...policyFields,
+        ...listFields,
         ...inheritScalarFields(generated, upstream),
     };
 }
@@ -136,7 +144,9 @@ function createBaseDnsConfig(
     if (isStash) {
         return {
             "enhanced-mode": mode,
-            nameserver: [...STASH_NAMESERVERS],
+            "default-nameserver": [...BOOTSTRAP_NAMESERVERS],
+            nameserver: [...DOMESTIC_DOH_NAMESERVERS],
+            "proxy-server-nameserver": [...DOMESTIC_DOH_NAMESERVERS],
             ...(mode === "fake-ip" && { "fake-ip-filter": [...FAKE_IP_FILTER] }),
         };
     }
@@ -147,12 +157,13 @@ function createBaseDnsConfig(
         "prefer-h3": true,
         "enhanced-mode": mode,
         "respect-rules": false,
-        "default-nameserver": [...STASH_NAMESERVERS],
+        "default-nameserver": [...BOOTSTRAP_NAMESERVERS],
         nameserver: [...MIHOMO_PROXY_NAMESERVERS],
-        "proxy-server-nameserver": [...MIHOMO_DOH_NAMESERVERS],
-        "direct-nameserver": [...MIHOMO_DOH_NAMESERVERS],
+        "proxy-server-nameserver": [...DOMESTIC_DOH_NAMESERVERS],
+        "direct-nameserver": [...DOMESTIC_DOH_NAMESERVERS],
+        "direct-nameserver-follow-policy": true,
         "nameserver-policy": {
-            "geosite:cn,private": [...MIHOMO_DOH_NAMESERVERS],
+            "geosite:cn,private": [...DOMESTIC_DOH_NAMESERVERS],
         },
         ...(mode === "fake-ip" && { "fake-ip-filter": [...FAKE_IP_FILTER] }),
     };
@@ -162,7 +173,7 @@ function createBaseDnsConfig(
 export interface BuildDnsInput {
     fakeIPEnabled: boolean;
     ipv6Enabled: boolean;
-    /** 是否为 Stash 客户端生成轻量化 UDP DNS 配置。 */
+    /** 是否为 Stash 客户端生成精简加密 DNS 配置。 */
     isStash?: boolean;
     /** 上游订阅提供的 DNS 配置，将按字段规则继承或融合。 */
     upstreamDns?: Partial<DnsConfig>;

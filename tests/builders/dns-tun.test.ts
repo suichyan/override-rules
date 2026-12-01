@@ -12,8 +12,13 @@ describe("buildDns", () => {
         assert.ok(Array.isArray(dns["fake-ip-filter"]));
         assert.ok(filter.length > 0);
         assert.equal(new Set(filter).size, filter.length);
+        assert.ok(filter.includes("geosite:private"));
         assert.equal(dns["prefer-h3"], true);
         assert.equal(dns["respect-rules"], false);
+        assert.deepEqual(dns["default-nameserver"], [
+            "https://223.5.5.5/dns-query",
+            "https://1.12.12.12/dns-query",
+        ]);
         assert.deepEqual(dns.nameserver, ["tls://1.1.1.1#选择代理", "tls://8.8.8.8#选择代理"]);
         assert.deepEqual(dns["proxy-server-nameserver"], [
             "https://doh.pub/dns-query",
@@ -23,24 +28,58 @@ describe("buildDns", () => {
             "https://doh.pub/dns-query",
             "https://dns.alidns.com/dns-query",
         ]);
+        assert.equal(dns["direct-nameserver-follow-policy"], true);
         assert.deepEqual(dns["nameserver-policy"], {
             "geosite:cn,private": ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"],
         });
     });
 
-    it("isStash 模式仅输出精简国内 UDP DNS（不含 enable/ipv6/default/proxy-server/direct/policy/prefer-h3/respect-rules）", () => {
+    it("isStash 模式输出精简加密 DNS（含 default/proxy-server，不含 enable/ipv6/direct/policy/prefer-h3/respect-rules）", () => {
         const dns = buildDns({ fakeIPEnabled: true, ipv6Enabled: true, isStash: true });
         assert.equal(dns["enhanced-mode"], "fake-ip");
-        assert.deepEqual(dns.nameserver, ["223.5.5.5", "119.29.29.29"]);
+        assert.deepEqual(dns["default-nameserver"], [
+            "https://223.5.5.5/dns-query",
+            "https://1.12.12.12/dns-query",
+        ]);
+        assert.deepEqual(dns.nameserver, [
+            "https://doh.pub/dns-query",
+            "https://dns.alidns.com/dns-query",
+        ]);
+        assert.deepEqual(dns["proxy-server-nameserver"], [
+            "https://doh.pub/dns-query",
+            "https://dns.alidns.com/dns-query",
+        ]);
         assert.equal("enable" in dns, false);
         assert.equal("ipv6" in dns, false);
-        assert.equal("default-nameserver" in dns, false);
-        assert.equal("proxy-server-nameserver" in dns, false);
         assert.equal("direct-nameserver" in dns, false);
+        assert.equal("direct-nameserver-follow-policy" in dns, false);
         assert.equal("nameserver-policy" in dns, false);
         assert.equal("prefer-h3" in dns, false);
         assert.equal("respect-rules" in dns, false);
         assert.ok((dns["fake-ip-filter"] ?? []).length > 0);
+        assert.ok(dns["fake-ip-filter"]?.includes("geosite:private"));
+    });
+
+    it("isStash 模式继承上游 proxy-server-nameserver-policy 时同时具备 proxy-server-nameserver", () => {
+        const dns = buildDns({
+            fakeIPEnabled: true,
+            ipv6Enabled: false,
+            isStash: true,
+            upstreamDns: {
+                "enhanced-mode": "fake-ip",
+                nameserver: [],
+                "proxy-server-nameserver-policy": {
+                    "*.provider-a.com": "https://1.1.1.1/dns-query",
+                },
+            },
+        });
+        assert.deepEqual(dns["proxy-server-nameserver"], [
+            "https://doh.pub/dns-query",
+            "https://dns.alidns.com/dns-query",
+        ]);
+        assert.deepEqual(dns["proxy-server-nameserver-policy"], {
+            "*.provider-a.com": "https://1.1.1.1/dns-query",
+        });
     });
 
     it("redir-host 模式不含 fake-ip-filter", () => {
