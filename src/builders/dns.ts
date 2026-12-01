@@ -2,7 +2,14 @@
  * DNS 配置构建：生成脚本控制的核心设置，并按字段规则继承上游配置。
  */
 
-import { DOMESTIC_DOH_NAMESERVERS, FAKE_IP_FILTER, MIHOMO_PROXY_NAMESERVERS } from "../catalog/dns";
+import {
+    BOOTSTRAP_NAMESERVERS,
+    DOMESTIC_DOH_NAMESERVERS,
+    FAKE_IP_FILTER,
+    MIHOMO_PROXY_NAMESERVERS,
+    STASH_BOOTSTRAP_NAMESERVERS,
+    STASH_DOH_NAMESERVERS,
+} from "../catalog/dns";
 import type { DnsConfig, DnsPolicyValue } from "../types/clash";
 
 /** 可继承的上游 DNS Policy 字段。 */
@@ -139,9 +146,9 @@ function createBaseDnsConfig(
     if (isStash) {
         return {
             "enhanced-mode": mode,
-            "default-nameserver": [...DOMESTIC_DOH_NAMESERVERS],
-            nameserver: [...DOMESTIC_DOH_NAMESERVERS],
-            "proxy-server-nameserver": [...DOMESTIC_DOH_NAMESERVERS],
+            "default-nameserver": [...STASH_BOOTSTRAP_NAMESERVERS],
+            nameserver: [...STASH_DOH_NAMESERVERS],
+            "proxy-server-nameserver": [...STASH_DOH_NAMESERVERS],
             ...(mode === "fake-ip" && { "fake-ip-filter": [...FAKE_IP_FILTER] }),
         };
     }
@@ -152,7 +159,7 @@ function createBaseDnsConfig(
         "prefer-h3": true,
         "enhanced-mode": mode,
         "respect-rules": false,
-        "default-nameserver": [...DOMESTIC_DOH_NAMESERVERS],
+        "default-nameserver": [...BOOTSTRAP_NAMESERVERS],
         nameserver: [...MIHOMO_PROXY_NAMESERVERS],
         "proxy-server-nameserver": [...DOMESTIC_DOH_NAMESERVERS],
         "direct-nameserver": [...DOMESTIC_DOH_NAMESERVERS],
