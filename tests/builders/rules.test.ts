@@ -92,4 +92,32 @@ describe("buildRules", () => {
             assert.ok(rules.includes("RULE-SET,AdditionalFilter,广告拦截"));
         }
     });
+
+    it("isStash 时使用 GEOIP,LAN、为广告拦截添加 no-track 并内联极小规则集", () => {
+        const rules = buildRules({
+            quicEnabled: true,
+            hasTailscale: false,
+            adblockSource: 3,
+            isStash: true,
+        });
+
+        assert.ok(rules.includes("GEOIP,LAN,DIRECT,no-resolve"));
+        assert.ok(!rules.includes("GEOIP,private,DIRECT,no-resolve"));
+        assert.ok(rules.includes("RULE-SET,ADBlock,广告拦截,no-track"));
+        assert.ok(!rules.some((rule) => rule.includes("RULE-SET,AdditionalFilter")));
+        assert.ok(!rules.some((rule) => rule.includes("RULE-SET,SteamFix")));
+        assert.ok(rules.includes("DOMAIN,tigr1234566.github.io,广告拦截,no-track"));
+        assert.ok(rules.includes("DOMAIN,rezvorck.github.io,广告拦截,no-track"));
+        assert.ok(rules.includes("DOMAIN,steamcdn-a.akamaihd.net,DIRECT"));
+        assert.ok(rules.includes("DOMAIN-SUFFIX,cm.steampowered.com,DIRECT"));
+        assert.ok(rules.includes("DOMAIN-SUFFIX,steamserver.net,DIRECT"));
+
+        const noAdRules = buildRules({
+            quicEnabled: true,
+            hasTailscale: false,
+            adblockSource: 0,
+            isStash: true,
+        });
+        assert.ok(!noAdRules.some((rule) => rule.includes("广告拦截")));
+    });
 });

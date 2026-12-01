@@ -458,13 +458,24 @@ describe("assembleConfig", () => {
         assert.equal("geox-url" in result, false);
         assert.equal("mixed-port" in result, false);
         assert.equal(group(result, PROXY_GROUPS.GLOBAL), undefined);
+        assert.deepEqual(group(result, PROXY_GROUPS.AD_BLOCK)?.proxies, [
+            "REJECT",
+            "REJECT-DROP",
+            "REJECT-TINYGIF",
+            "DIRECT",
+        ]);
+        assert.ok(result.rules?.includes("GEOIP,LAN,DIRECT,no-resolve"));
+        assert.ok(result.rules?.includes("RULE-SET,ADBlock,广告拦截,no-track"));
 
-        const adBlockProvider = result["rule-providers"]?.ADBlock;
+        const providers = result["rule-providers"] ?? {};
+        const adBlockProvider = providers.ADBlock;
         assert.ok(adBlockProvider);
         assert.equal("type" in adBlockProvider, false);
         assert.equal("path" in adBlockProvider, false);
         assert.equal(adBlockProvider.behavior, "domain");
-        assert.equal(adBlockProvider.format, "yaml");
+        assert.equal(adBlockProvider.format, "mrs");
+        assert.equal("AdditionalFilter" in providers, false);
+        assert.equal("SteamFix" in providers, false);
 
         const withQuic = run({ quic: "true" }, CONFIG, stashOpt);
         assert.equal(withQuic.script, undefined);

@@ -6,7 +6,11 @@
  */
 
 import { PROXY_GROUPS } from "../catalog/group-names";
-import { ruleSet } from "../catalog/rule-sets";
+import {
+    ruleSet,
+    STASH_INLINE_ADDITIONAL_FILTER_RULES,
+    STASH_INLINE_STEAM_FIX_RULES,
+} from "../catalog/rule-sets";
 import { isNotNull } from "../utils/primitives";
 import type { AdblockSource } from "../types/args";
 
@@ -14,7 +18,7 @@ export interface BuildRulesInput {
     quicEnabled: boolean;
     hasTailscale: boolean;
     adblockSource: AdblockSource;
-    /** 是否为 Stash 生成 `SCRIPT,quic,REJECT-DROP,no-track` 规则。 */
+    /** 是否为 Stash 客户端模式（启用 GEOIP,LAN、no-track、极小规则内联与 SCRIPT QUIC 拦截）。 */
     isStash?: boolean;
 }
 
@@ -38,15 +42,34 @@ export function buildRules({
             : `AND,((DST-PORT,443),(NETWORK,UDP)),REJECT-DROP`;
     }
 
+    const adblockRules: string[] = [];
+    if (adblockSource > 0) {
+        adblockRules.push(
+            ruleSet("ADBlock", PROXY_GROUPS.AD_BLOCK, isStash ? ["no-track"] : undefined)
+        );
+        if (isStash) {
+            adblockRules.push(
+                ...STASH_INLINE_ADDITIONAL_FILTER_RULES.map(
+                    (rule) => `${rule},${PROXY_GROUPS.AD_BLOCK},no-track`
+                )
+            );
+        } else {
+            adblockRules.push(ruleSet("AdditionalFilter", PROXY_GROUPS.AD_BLOCK));
+        }
+    }
+
+    const steamFixRules = isStash
+        ? STASH_INLINE_STEAM_FIX_RULES.map((rule) => `${rule},DIRECT`)
+        : [ruleSet("SteamFix", "DIRECT")];
+
     return [
         hasTailscale ? `IP-CIDR,100.64.0.0/10,${PROXY_GROUPS.TAILSCALE},no-resolve` : null,
         hasTailscale ? `IP-CIDR,fd7a:115c:a1e0::/48,${PROXY_GROUPS.TAILSCALE},no-resolve` : null,
         hasTailscale ? `DOMAIN-SUFFIX,ts.net,${PROXY_GROUPS.TAILSCALE}` : null,
-        `GEOIP,private,DIRECT,no-resolve`,
-        adblockSource > 0 ? ruleSet("ADBlock", PROXY_GROUPS.AD_BLOCK) : null,
-        adblockSource > 0 ? ruleSet("AdditionalFilter", PROXY_GROUPS.AD_BLOCK) : null,
+        isStash ? `GEOIP,LAN,DIRECT,no-resolve` : `GEOIP,private,DIRECT,no-resolve`,
+        ...adblockRules,
         ruleSet("SogouInput", PROXY_GROUPS.SOGOU_INPUT),
-        ruleSet("SteamFix", "DIRECT"),
+        ...steamFixRules,
         `GEOSITE,google-play@cn,DIRECT`,
         `GEOSITE,microsoft@cn,DIRECT`,
         quicBlockRule,

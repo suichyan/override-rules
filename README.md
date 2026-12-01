@@ -102,7 +102,7 @@ https://cdn.jsdelivr.net/gh/suichyan/override-rules@v2.11.1/yamls/config_gt-0_ad
 | 参数 | 默认值 | 说明 |
 | --- | :---: | --- |
 | `grouptype` | `1` | 地区与低倍率组类型：`0`=手动选择 `select`，`1`=自动测速 `url-test`，`2`=负载均衡 `load-balance`，`3` 或 `smart`=智能策略组 `smart`（检测到 Stash UA 时始终强制覆盖为 `smart`） |
-| `adblock` | `3` | 去广告来源：`0`=关闭并隐藏，`1`=adrules.top，`2`=217heidai，`3`=AWAvenue（Stash 下检测到 `.mrs` 源自动回退为 YAML 版 `217heidai`） |
+| `adblock` | `3` | 去广告来源：`0`=关闭并隐藏，`1`=adrules.top，`2`=217heidai，`3`=AWAvenue（Stash 3.1+ 原生支持 `domain` 类型 `.mrs` 规则集） |
 | `threshold` | `2` | 地区节点数小于该值时不显示分组；过滤后不足 2 个地区时自动展平 |
 | `fakeip` | `true` | DNS 增强模式：`true` 使用 `fake-ip`，`false` 使用 `redir-host`（TUN 无法上网时建议保持开启） |
 | `ipv6` | `false` | 启用 IPv6 支持 |
@@ -128,11 +128,12 @@ https://cdn.jsdelivr.net/gh/suichyan/override-rules@v2.11.1/yamls/config_gt-0_ad
 ### 进阶与细节说明
 
 <details>
-<summary><strong>Stash 自动适配（Smart 策略组、轻量 DNS、QUIC 与字段精简）</strong></summary>
+<summary><strong>Stash 自动适配（Smart 策略组、规则优化、轻量 DNS 与字段精简）</strong></summary>
 
-通过 Sub-Store 拉取且 `User-Agent` 为 Stash 时，脚本会参考 [编写高效的配置文件 – Stash 用户文档](https://stash.wiki/faq/effective-stash) 自动应用以下优化：
+通过 Sub-Store 拉取且 `User-Agent` 为 Stash 时，脚本会参考 [编写高效的配置文件 – Stash 用户文档](https://stash.wiki/faq/effective-stash) 与 [规则类型文档](https://stash.wiki/rules/rule-types) 自动应用以下优化：
 
-- **Smart 智能策略组**：各国家/地区组与「低倍率节点」组始终强制输出 `type: smart`（需 **Stash 5.1+**，覆盖显式传入的 `grouptype` / `loadbalance`）；「自动选择」与「故障转移」设为 `lazy: true`、`interval: 300` 以节省电量。
+- **Smart 智能策略组**：各国家/地区组与「低倍率节点」组始终强制输出 `type: smart`（需 **Stash 5.1+**，覆盖显式传入的 `grouptype` / `loadbalance`）；「自动选择」与「故障转移」设为 `lazy: true`、`interval: 300` 以节省电量；「广告拦截」组额外提供 `REJECT-TINYGIF` 选项。
+- **规则与规则集优化**：内网规则改用 Stash 的 `GEOIP,LAN,DIRECT,no-resolve`；广告拦截规则自动附带 `no-track` 避免连接记录刷屏；原生保留 `.mrs` 去广告规则集，并将极小的 `AdditionalFilter`、`SteamFix` 规则直接内联以减少 `classical` 规则集开销。
 - **轻量化 DNS**：仅保留 `enhanced-mode`、`nameserver`（国内 UDP `223.5.5.5`、`119.29.29.29`）和 `fake-ip-filter`，省略 Stash 自动处理或无需使用的 DNS 字段。
 - **QUIC 处理**：默认在直连修复规则后插入 `SCRIPT,quic,REJECT-DROP,no-track` 并生成 `script.shortcuts.quic`，既不拦国内直连也不刷日志；显式开启 `quic=true` 时移除该拦截，并为携带 `udp: true` 且未单独配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`。
 - **贴合 Stash 配置**：剥离 `rule-providers` 中的 `type`/`path`、省略 `GLOBAL` 组，跳过 `sniffer`、`tun`、`geodata-mode`、`geo-auto-update`、`geo-update-interval`、`geox-url` 等仅 Mihomo 使用的配置块（未显式传 `full=true` 时也不输出裸核运行参数）。

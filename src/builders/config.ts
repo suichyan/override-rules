@@ -67,27 +67,30 @@ function buildMihomoRuntimeFields(
 
 /**
  * 按去广告来源与客户端类型构建 `rule-providers`：
- * - Stash 不支持 Mihomo 二进制 `.mrs` 格式，命中 `.mrs` 源时自动回退为 YAML 版 `ADBlock`；
+ * - Stash 3.1+ 已原生支持 `domain`/`ipcidr` 类型的 `.mrs` 规则集，直接保留不回退；
+ * - Stash 模式下 `AdditionalFilter` 与 `SteamFix` 已内联进 `rules`，不再声明对应 HTTP provider；
  * - Stash 仅需 `behavior`、`format`、`interval`、`url`，自动剥离 `type` 与 `path`。
  */
 function buildRuleProviders(
     adblockSource: AdblockSource,
     isStash: boolean
 ): Record<string, RuleProvider> {
-    const { ADBlock, AdditionalFilter, ...baseRuleSets } = ruleSets;
+    const { ADBlock, AdditionalFilter, SteamFix, ...baseRuleSets } = ruleSets;
     const providersBySource: Record<AdblockSource, RuleProvider | undefined> = {
         0: undefined,
         1: adblockAlternatives[1],
         2: ADBlock,
         3: adblockAlternatives[3],
     };
-    const rawAdblockProvider = providersBySource[adblockSource];
-    const adblockProvider =
-        isStash && rawAdblockProvider?.format === "mrs" ? ADBlock : rawAdblockProvider;
+    const adblockProvider = providersBySource[adblockSource];
 
     const selected: Record<string, RuleProvider> = {
         ...baseRuleSets,
-        ...(adblockProvider && { ADBlock: adblockProvider, AdditionalFilter }),
+        ...(!isStash && { SteamFix }),
+        ...(adblockProvider && {
+            ADBlock: adblockProvider,
+            ...(!isStash && { AdditionalFilter }),
+        }),
     };
 
     if (!isStash) return selected;

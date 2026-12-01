@@ -80,7 +80,9 @@ function buildTailGroups(ctx: GroupBuildContext): Array<ProxyGroup | null> {
         selectGroup(
             PROXY_GROUPS.AD_BLOCK,
             ICONS.adBlock,
-            ["REJECT", "REJECT-DROP", "DIRECT"],
+            ctx.flags.isStash
+                ? ["REJECT", "REJECT-DROP", "REJECT-TINYGIF", "DIRECT"]
+                : ["REJECT", "REJECT-DROP", "DIRECT"],
             false,
             ctx.flags.adblockSource === 0
         ),
