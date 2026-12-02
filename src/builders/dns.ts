@@ -7,8 +7,6 @@ import {
     DOMESTIC_DOH_NAMESERVERS,
     FAKE_IP_FILTER,
     MIHOMO_PROXY_NAMESERVERS,
-    STASH_BOOTSTRAP_NAMESERVERS,
-    STASH_DOH_NAMESERVERS,
 } from "../catalog/dns";
 import type { DnsConfig, DnsPolicyValue } from "../types/clash";
 
@@ -146,9 +144,9 @@ function createBaseDnsConfig(
     if (isStash) {
         return {
             "enhanced-mode": mode,
-            "default-nameserver": [...STASH_BOOTSTRAP_NAMESERVERS],
-            nameserver: [...STASH_DOH_NAMESERVERS],
-            "proxy-server-nameserver": [...STASH_DOH_NAMESERVERS],
+            "default-nameserver": [...BOOTSTRAP_NAMESERVERS],
+            nameserver: [...DOMESTIC_DOH_NAMESERVERS],
+            "proxy-server-nameserver": [...DOMESTIC_DOH_NAMESERVERS],
             ...(mode === "fake-ip" && { "fake-ip-filter": [...FAKE_IP_FILTER] }),
         };
     }
