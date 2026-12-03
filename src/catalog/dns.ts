@@ -108,11 +108,8 @@ export const DOMESTIC_DOH_NAMESERVERS: readonly string[] = [
     "https://dns.alidns.com/dns-query",
 ];
 
-/** Stash 纯 IP 国内加密 DoT 服务器（免域名引导，避开 hickory_net::h2/h3 空闲断连告警与 IPv6 掉线回退）。 */
-export const STASH_DOT_NAMESERVERS: readonly string[] = [
-    "tls://223.5.5.5:853",
-    "tls://1.12.12.12:853",
-];
+/** Stash 国内传统 UDP DNS 服务器（参考 Stash 高效配置指南，降低移动端内存与延迟开销）。 */
+export const STASH_NAMESERVERS: readonly string[] = ["223.5.5.5", "119.29.29.29"];
 
 /**
  * Mihomo 默认境外加密 DNS（DoT，经代理组出站）：

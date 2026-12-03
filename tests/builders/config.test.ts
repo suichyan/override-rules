@@ -419,7 +419,7 @@ describe("assembleConfig", () => {
         }
     });
 
-    it("Stash UA 下精简 Mihomo 专属顶层字段，启用精简加密 DNS 与 SCRIPT QUIC 拦截", () => {
+    it("Stash UA 下精简 Mihomo 专属顶层字段，启用轻量化 UDP DNS 与 SCRIPT QUIC 拦截", () => {
         const stashOpt = { userAgent: "Stash/5.1.0" };
         const result = run({ grouptype: "0", ipv6: "true" }, CONFIG, stashOpt);
 
@@ -427,15 +427,9 @@ describe("assembleConfig", () => {
             shortcuts: { quic: "network == 'udp' and dst_port == 443" },
         });
         assert.ok(result.rules?.includes("SCRIPT,quic,REJECT-DROP,no-track"));
-        assert.deepEqual(result.dns?.["default-nameserver"], [
-            "tls://223.5.5.5:853",
-            "tls://1.12.12.12:853",
-        ]);
-        assert.deepEqual(result.dns?.nameserver, ["tls://223.5.5.5:853", "tls://1.12.12.12:853"]);
-        assert.deepEqual(result.dns?.["proxy-server-nameserver"], [
-            "tls://223.5.5.5:853",
-            "tls://1.12.12.12:853",
-        ]);
+        assert.deepEqual(result.dns?.nameserver, ["223.5.5.5", "119.29.29.29"]);
+        assert.deepEqual(result.dns?.["proxy-server-nameserver"], ["223.5.5.5", "119.29.29.29"]);
+        assert.equal("default-nameserver" in (result.dns ?? {}), false);
         assert.equal("enable" in (result.dns ?? {}), false);
         assert.equal("ipv6" in (result.dns ?? {}), false);
         assert.equal("direct-nameserver" in (result.dns ?? {}), false);
@@ -548,10 +542,7 @@ describe("assembleConfig", () => {
         assert.equal(group(result, PROXY_GROUPS.LOW_COST)?.type, "smart");
         assert.equal(group(result, PROXY_GROUPS.FALLBACK)?.type, "fallback");
         assert.equal(result.script?.shortcuts?.quic, "network == 'udp' and dst_port == 443");
-        assert.deepEqual(
-            [...(result.dns?.nameserver ?? [])],
-            ["tls://223.5.5.5:853", "tls://1.12.12.12:853"]
-        );
+        assert.deepEqual([...(result.dns?.nameserver ?? [])], ["223.5.5.5", "119.29.29.29"]);
         assert.equal("sniffer" in result, false);
     });
 

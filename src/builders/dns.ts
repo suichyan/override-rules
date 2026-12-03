@@ -7,7 +7,7 @@ import {
     DOMESTIC_DOH_NAMESERVERS,
     FAKE_IP_FILTER,
     MIHOMO_PROXY_NAMESERVERS,
-    STASH_DOT_NAMESERVERS,
+    STASH_NAMESERVERS,
 } from "../catalog/dns";
 import type { DnsConfig, DnsPolicyValue } from "../types/clash";
 
@@ -145,9 +145,8 @@ function createBaseDnsConfig(
     if (isStash) {
         return {
             "enhanced-mode": mode,
-            "default-nameserver": [...STASH_DOT_NAMESERVERS],
-            nameserver: [...STASH_DOT_NAMESERVERS],
-            "proxy-server-nameserver": [...STASH_DOT_NAMESERVERS],
+            nameserver: [...STASH_NAMESERVERS],
+            "proxy-server-nameserver": [...STASH_NAMESERVERS],
             ...(mode === "fake-ip" && { "fake-ip-filter": [...FAKE_IP_FILTER] }),
         };
     }
@@ -174,7 +173,7 @@ function createBaseDnsConfig(
 export interface BuildDnsInput {
     fakeIPEnabled: boolean;
     ipv6Enabled: boolean;
-    /** 是否为 Stash 客户端生成精简加密 DNS 配置。 */
+    /** 是否为 Stash 客户端生成轻量化 UDP DNS 配置。 */
     isStash?: boolean;
     /** 上游订阅提供的 DNS 配置，将按字段规则继承或融合。 */
     upstreamDns?: Partial<DnsConfig>;
