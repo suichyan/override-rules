@@ -419,9 +419,25 @@ describe("assembleConfig", () => {
         }
     });
 
-    it("Stash UA 下精简 Mihomo 专属顶层字段，启用轻量化 UDP DNS 与 SCRIPT QUIC 拦截", () => {
+    it("Stash UA 下精简 Mihomo 专属顶层字段，启用轻量化 UDP DNS 与 SCRIPT QUIC 拦截且不继承上游 DNS", () => {
         const stashOpt = { userAgent: "Stash/5.1.0" };
-        const result = run({ grouptype: "0", ipv6: "true" }, CONFIG, stashOpt);
+        const result = run(
+            { grouptype: "0", ipv6: "true" },
+            {
+                ...CONFIG,
+                dns: {
+                    "enhanced-mode": "fake-ip",
+                    nameserver: ["https://223.5.5.5/dns-query#skip-cert-verify=true"],
+                    "proxy-server-nameserver": [
+                        "https://doh.pub/dns-query#skip-cert-verify=true",
+                        "tls://dot.pub#skip-cert-verify=true",
+                    ],
+                    "nameserver-policy": { "geosite:cn": "114.114.114.114" },
+                    listen: "0.0.0.0:1053",
+                },
+            },
+            stashOpt
+        );
 
         assert.deepEqual(result.script, {
             shortcuts: { quic: "network == 'udp' and dst_port == 443" },
@@ -429,6 +445,11 @@ describe("assembleConfig", () => {
         assert.ok(result.rules?.includes("SCRIPT,quic,REJECT-DROP,no-track"));
         assert.deepEqual(result.dns?.nameserver, ["223.5.5.5", "119.29.29.29"]);
         assert.deepEqual(result.dns?.["proxy-server-nameserver"], ["223.5.5.5", "119.29.29.29"]);
+        assert.deepEqual(result.dns?.["nameserver-policy"], {
+            "+.in-addr.arpa": "rcode://name_error",
+            "+.ip6.arpa": "rcode://name_error",
+        });
+        assert.equal("listen" in (result.dns ?? {}), false);
         assert.equal("default-nameserver" in (result.dns ?? {}), false);
         assert.equal("enable" in (result.dns ?? {}), false);
         assert.equal("ipv6" in (result.dns ?? {}), false);

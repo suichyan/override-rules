@@ -154,7 +154,6 @@ export function assembleConfig(
             fakeIPEnabled: flags.fakeIPEnabled,
             ipv6Enabled: flags.ipv6Enabled,
             isStash: flags.isStash,
-            upstreamDns: config.dns,
         }),
         ...buildMihomoRuntimeFields(flags, nodes.hasTailscale),
     };

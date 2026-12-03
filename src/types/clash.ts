@@ -56,7 +56,7 @@ export interface DnsConfig {
 }
 
 /** Clash DNS Policy 支持的值类型。 */
-export type DnsPolicyValue = string | string[];
+type DnsPolicyValue = string | string[];
 
 type RuleProviderType = "http" | "file";
 type RuleProviderBehavior = "domain" | "classical" | "ipcidr";

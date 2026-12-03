@@ -111,6 +111,12 @@ export const DOMESTIC_DOH_NAMESERVERS: readonly string[] = [
 /** Stash 国内传统 UDP DNS 服务器（参考 Stash 高效配置指南，降低移动端内存与延迟开销）。 */
 export const STASH_NAMESERVERS: readonly string[] = ["223.5.5.5", "119.29.29.29"];
 
+/** Stash 本地 DNS 策略：本地直接拒绝反向 PTR 查询，避免内网/Fake-IP 反查发往公网 DNS。 */
+export const STASH_NAMESERVER_POLICY: Readonly<Record<string, string>> = {
+    "+.in-addr.arpa": "rcode://name_error",
+    "+.ip6.arpa": "rcode://name_error",
+};
+
 /**
  * Mihomo 默认境外加密 DNS（DoT，经代理组出站）：
  * - 使用纯 IP 避免经 default-nameserver 产生冷启动域名泄露；
