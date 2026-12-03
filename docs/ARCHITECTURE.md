@@ -69,7 +69,7 @@ flowchart TD
 | `src/args/schema.ts` | URL 参数默认值的唯一来源 | `ARG_DEFAULTS` |
 | `src/args/parse.ts` | URL 参数解析与默认值回填 | `buildFeatureFlags()` |
 | `src/catalog/endpoints.ts` | CDN 与测速端点 | `CDN_URL`, `SPEEDTEST_URL` |
-| `src/catalog/dns.ts` | DNS 默认服务器与 fake-ip 过滤域名 | `BOOTSTRAP_NAMESERVERS`, `DOMESTIC_DOH_NAMESERVERS`, `STASH_NAMESERVERS`, `MIHOMO_PROXY_NAMESERVERS`, `FAKE_IP_FILTER` |
+| `src/catalog/dns.ts` | DNS 默认服务器、策略与 fake-ip 过滤域名 | `BOOTSTRAP_NAMESERVERS`, `DOMESTIC_DOH_NAMESERVERS`, `STASH_NAMESERVERS`, `STASH_NAMESERVER_POLICY`, `MIHOMO_PROXY_NAMESERVERS`, `FAKE_IP_FILTER` |
 | `src/catalog/icons.ts` | 代理组图标集中定义 | `ICONS` |
 | `src/catalog/group-names.ts` | 代理组名称与命名辅助 | `PROXY_GROUPS`, `NODE_SUFFIX`, `countryGroupName()` |
 | `src/catalog/countries.ts` | 国家/地区元数据；派生匹配正则 | `countriesMeta`, `countryRegexMap`, `countryExcludeRegexMap` |
@@ -83,7 +83,7 @@ flowchart TD
 | `src/builders/proxy-groups.ts` | 代理组组装（前置/服务/尾部/地区） | `buildProxyGroups()` |
 | `src/builders/rules.ts` | 路由规则构建 | `buildRules()` |
 | `src/builders/rule-set` 引用 | 规则集名称受 `RuleSetKey` 约束，改名可编译期报错 | — |
-| `src/builders/dns.ts` | DNS 核心配置生成与上游字段合并 | `buildDns()` |
+| `src/builders/dns.ts` | DNS 核心配置生成（按客户端类型输出，不继承上游 DNS） | `buildDns()` |
 | `src/builders/sniffer.ts` | 域名嗅探配置 | `snifferConfig` |
 | `src/builders/tun.ts` | TUN 模式配置 | `buildTunConfig()` |
 | `src/builders/full-config.ts` | `full=true` 时追加的完整内核参数 | `buildFullConfig()` |
@@ -156,16 +156,11 @@ flowchart TD
 
 布尔参数接受 `true`/`false` 和 `1`/`0` 形式。
 
-### 上游配置继承
+### 上游配置处理与客户端差异化
 
-脚本不会无条件覆盖上游配置的全部字段：
+脚本保留上游 `proxies` 与 `hosts`，而 DNS 配置完全由脚本接管（不继承上游订阅的 DNS 字段，避免上游堆叠冗余服务器或异常参数污染客户端）：
 
-- 始终保留上游 `hosts`；
-- 在生成 DNS 配置后，合并上游的 `nameserver-policy`、`proxy-server-nameserver-policy`、`proxy-server-nameserver`、`fake-ip-filter`（列表字段会去重）和 `listen`；
-- **客户端差异化**：普通 Mihomo 环境采用国内外分流防泄露 DNS——`default-nameserver` 使用纯 IP 加密 DoH（`https://223.5.5.5/dns-query`、`https://1.12.12.12/dns-query`），默认 `nameserver` 使用经「选择代理」出站的境外纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），`proxy-server-nameserver`、`direct-nameserver` 及 `nameserver-policy["geosite:cn,private"]` 使用国内 DoH（`doh.pub`、`dns.alidns.com`）并开启 `prefer-h3` 与 `direct-nameserver-follow-policy: true`；检测到 Stash UA（`isStash: true`）时切换为轻量化传统 UDP DNS（`nameserver` 与 `proxy-server-nameserver` 均使用 `223.5.5.5`、`119.29.29.29`，省略 `default-nameserver` 与 `ipv6` 由 Stash 按网络自动判定），同时若无有效 `proxy-server-nameserver` 则跳过继承 `proxy-server-nameserver-policy`；Stash 模式还将内网规则改为 `GEOIP,LAN,DIRECT,no-resolve`，不再生成「广告拦截」策略组而对广告规则直接使用 `REJECT,pre-matching,no-track`，原生保留 `domain` 类型 `.mrs` 去广告规则集并内联极小的 `AdditionalFilter`/`SteamFix` 规则，将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`（开启 `quic=true` 时自动为带 `udp: true` 且未显式配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`），同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段；
-- 脚本生成的 DNS 核心设置（如增强模式、IPv6 开关和默认 DNS 列表）保持优先级。
-
-这样既能维持脚本的统一 DNS 行为，也能保留订阅提供方针对特定域名的策略。
+- **客户端差异化**：普通 Mihomo 环境采用国内外分流防泄露 DNS——`default-nameserver` 使用纯 IP 加密 DoH（`https://223.5.5.5/dns-query`、`https://1.12.12.12/dns-query`），默认 `nameserver` 使用经「选择代理」出站的境外纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），`proxy-server-nameserver`、`direct-nameserver` 及 `nameserver-policy["geosite:cn,private"]` 使用国内 DoH（`doh.pub`、`dns.alidns.com`）并开启 `prefer-h3` 与 `direct-nameserver-follow-policy: true`；检测到 Stash UA（`isStash: true`）时切换为轻量化传统 UDP DNS（`nameserver` 与 `proxy-server-nameserver` 均使用 `223.5.5.5`、`119.29.29.29`，并通过 `nameserver-policy` 将 `+.in-addr.arpa` / `+.ip6.arpa` 本地返回 `rcode://name_error`，省略 `default-nameserver` 与 `ipv6` 由 Stash 按网络自动判定）；Stash 模式还将内网规则改为 `GEOIP,LAN,DIRECT,no-resolve`，不再生成「广告拦截」策略组而对广告规则直接使用 `REJECT,pre-matching,no-track`，原生保留 `domain` 类型 `.mrs` 去广告规则集并内联极小的 `AdditionalFilter`/`SteamFix` 规则，将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`（开启 `quic=true` 时自动为带 `udp: true` 且未显式配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`），同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段。
 
 ### YAML Generator 的参数
 
