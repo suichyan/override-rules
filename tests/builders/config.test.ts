@@ -428,16 +428,13 @@ describe("assembleConfig", () => {
         });
         assert.ok(result.rules?.includes("SCRIPT,quic,REJECT-DROP,no-track"));
         assert.deepEqual(result.dns?.["default-nameserver"], [
-            "https://223.5.5.5/dns-query",
-            "https://1.12.12.12/dns-query",
+            "tls://223.5.5.5:853",
+            "tls://1.12.12.12:853",
         ]);
-        assert.deepEqual(result.dns?.nameserver, [
-            "https://doh.pub/dns-query",
-            "https://dns.alidns.com/dns-query",
-        ]);
+        assert.deepEqual(result.dns?.nameserver, ["tls://223.5.5.5:853", "tls://1.12.12.12:853"]);
         assert.deepEqual(result.dns?.["proxy-server-nameserver"], [
-            "https://doh.pub/dns-query",
-            "https://dns.alidns.com/dns-query",
+            "tls://223.5.5.5:853",
+            "tls://1.12.12.12:853",
         ]);
         assert.equal("enable" in (result.dns ?? {}), false);
         assert.equal("ipv6" in (result.dns ?? {}), false);
@@ -553,7 +550,7 @@ describe("assembleConfig", () => {
         assert.equal(result.script?.shortcuts?.quic, "network == 'udp' and dst_port == 443");
         assert.deepEqual(
             [...(result.dns?.nameserver ?? [])],
-            ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"]
+            ["tls://223.5.5.5:853", "tls://1.12.12.12:853"]
         );
         assert.equal("sniffer" in result, false);
     });

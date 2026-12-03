@@ -96,16 +96,22 @@ export const FAKE_IP_FILTER: readonly string[] = [
     "+.apt-agent.com",
 ];
 
-/** 纯 IP 加密引导 DNS（同时用于 Mihomo 与 Stash 3.6+/4.3+ 的 default-nameserver）。 */
+/** 纯 IP 加密引导 DNS（用于 Mihomo 的 default-nameserver）。 */
 export const BOOTSTRAP_NAMESERVERS: readonly string[] = [
     "https://223.5.5.5/dns-query",
     "https://1.12.12.12/dns-query",
 ];
 
-/** 默认国内 DoH 服务器（用于国内域名、直连域名与代理节点域名解析）。 */
+/** 默认国内 DoH 服务器（用于 Mihomo 国内域名、直连域名与代理节点域名解析）。 */
 export const DOMESTIC_DOH_NAMESERVERS: readonly string[] = [
     "https://doh.pub/dns-query",
     "https://dns.alidns.com/dns-query",
+];
+
+/** Stash 纯 IP 国内加密 DoT 服务器（免域名引导，避开 hickory_net::h2/h3 空闲断连告警与 IPv6 掉线回退）。 */
+export const STASH_DOT_NAMESERVERS: readonly string[] = [
+    "tls://223.5.5.5:853",
+    "tls://1.12.12.12:853",
 ];
 
 /**

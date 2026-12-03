@@ -34,20 +34,17 @@ describe("buildDns", () => {
         });
     });
 
-    it("isStash 模式输出精简加密 DNS（含 default/proxy-server，不含 enable/ipv6/direct/policy/prefer-h3/respect-rules）", () => {
+    it("isStash 模式输出精简纯 IP DoT 加密 DNS（含 default/proxy-server，不含 enable/ipv6/direct/policy/prefer-h3/respect-rules）", () => {
         const dns = buildDns({ fakeIPEnabled: true, ipv6Enabled: true, isStash: true });
         assert.equal(dns["enhanced-mode"], "fake-ip");
         assert.deepEqual(dns["default-nameserver"], [
-            "https://223.5.5.5/dns-query",
-            "https://1.12.12.12/dns-query",
+            "tls://223.5.5.5:853",
+            "tls://1.12.12.12:853",
         ]);
-        assert.deepEqual(dns.nameserver, [
-            "https://doh.pub/dns-query",
-            "https://dns.alidns.com/dns-query",
-        ]);
+        assert.deepEqual(dns.nameserver, ["tls://223.5.5.5:853", "tls://1.12.12.12:853"]);
         assert.deepEqual(dns["proxy-server-nameserver"], [
-            "https://doh.pub/dns-query",
-            "https://dns.alidns.com/dns-query",
+            "tls://223.5.5.5:853",
+            "tls://1.12.12.12:853",
         ]);
         assert.equal("enable" in dns, false);
         assert.equal("ipv6" in dns, false);
@@ -74,8 +71,8 @@ describe("buildDns", () => {
             },
         });
         assert.deepEqual(dns["proxy-server-nameserver"], [
-            "https://doh.pub/dns-query",
-            "https://dns.alidns.com/dns-query",
+            "tls://223.5.5.5:853",
+            "tls://1.12.12.12:853",
         ]);
         assert.deepEqual(dns["proxy-server-nameserver-policy"], {
             "*.provider-a.com": "https://1.1.1.1/dns-query",
