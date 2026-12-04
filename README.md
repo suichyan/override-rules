@@ -4,7 +4,7 @@
 
 本项目基于 [powerfullz/override-rules](https://github.com/powerfullz/override-rules) 二次定制，适用于 **Mihomo（Clash Meta）、Stash 与 Sub-Store**。
 
-- **Stash 自动适配**：经 Sub-Store 拉取且识别到 Stash 时，自动切换 Smart 智能策略组、轻量化 UDP DNS、QUIC 拦截与首页站点连通性面板，并去掉 Mihomo 专属字段。
+- **Stash 自动适配**：经 Sub-Store 拉取且识别到 Stash 时，自动切换 Smart 智能策略组、轻量化 UDP DNS、QUIC 拦截与第三方服务连通性折叠面板，并去掉 Mihomo 专属字段。
 - **动态分组与倍率分离**：按实际节点自动建地区组，地区过少时自动展平；自动从地区组排除高倍率（`> 1x`）与低倍率（`0.0~0.5`）节点，并将低倍率单独归组。
 - **分流与去广告**：整合 [SukkaW/Surge](https://github.com/SukkaW/Surge)、[217heidai/adblockfilters](https://github.com/217heidai/adblockfilters) 等规则，覆盖 AI、流媒体、游戏、金融、加密货币等场景；用内置 `GEOSITE` 替代外部 GFWList，IP 规则默认带 `no-resolve`。
 - **DNS 分流与 GeoData**：Mihomo 下国内走国内 DoH、境外与未知域名走代理 DoT，默认开启 `geodata-mode` 并每 24 小时自动更新数据源。
@@ -134,7 +134,7 @@ https://cdn.jsdelivr.net/gh/suichyan/override-rules@v2.11.1/yamls/config_gt-0_ad
 - **规则与规则集优化**：内网规则改用 Stash 的 `GEOIP,LAN,DIRECT,no-resolve`；移除「广告拦截」策略组，广告拦截规则直接使用 `REJECT,pre-matching,no-track` 在建连前拒绝并避免连接记录刷屏；原生保留 `.mrs` 去广告规则集，并将极小的 `AdditionalFilter`、`SteamFix` 规则直接内联以减少 `classical` 规则集开销。
 - **轻量化 UDP DNS**：参考 Stash 官方高效配置指南，默认 `fake-ip` 模式下使用国内传统 UDP（`223.5.5.5`、`119.29.29.29`）作为 `nameserver` 与 `proxy-server-nameserver`，配合 `fake-ip-filter` 与本地 `nameserver-policy`（`+.in-addr.arpa`、`+.ip6.arpa` 返回 `rcode://name_error`，避免内网/Fake-IP 反向 PTR 查询发往公网 DNS），完全覆盖上游 DNS 并省略 `default-nameserver`、`ipv6`（交由 Stash 按网络自动决定）、`follow-rule` 与其余 Mihomo 专属字段。
 - **QUIC 处理**：默认在直连修复规则后插入 `SCRIPT,quic,REJECT-DROP,no-track` 并生成 `script.shortcuts.quic`，既不拦国内直连也不刷日志；显式开启 `quic=true` 时移除该拦截，并为携带 `udp: true` 且未单独配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`。
-- **首页站点连通性面板**：仅在检测到 Stash UA 时自动注入 `tiles` 与 `script-providers`（[stash/tiles/connectivity.js](stash/tiles/connectivity.js)），默认并发探测 Baidu（直连基线）、Cloudflare、Google 与 GitHub 的连通性及延迟，并随状态自动切换图标与背景颜色（支持通过面板 `argument` 覆盖 `title`、`timeout`、`slow`、`sites`）。
+- **第三方服务连通性折叠面板**：仅在检测到 Stash UA 时自动注入 `tiles` 与 `script-providers`（共用 [stash/tiles/connectivity.js](stash/tiles/connectivity.js) 并通过 `argument` 区分探测参数），在首页「第三方服务」折叠面板中以独立品牌卡片展示 **Baidu**（直连基线）、**Cloudflare**、**Google**、**GitHub** 的连通性与延迟分级（纯白透明图标 + 流畅绿 / 正常蓝 / 较慢琥珀 / 异常红背景色，支持点击卡片直达对应站点）；长按节点选择「代理信息」→「第三方服务」时，还可经由该节点实测单节点可用性。
 - **贴合 Stash 配置**：剥离 `rule-providers` 中的 `type`/`path`、省略 `GLOBAL` 组，跳过 `sniffer`、`tun`、`geodata-mode`、`geo-auto-update`、`geo-update-interval`、`geox-url` 等仅 Mihomo 使用的配置块（未显式传 `full=true` 时也不输出裸核运行参数）。
 
 </details>
