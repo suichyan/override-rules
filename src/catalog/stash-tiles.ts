@@ -8,8 +8,8 @@ import type { StashScriptProvider, StashTile } from "../types/clash";
 /** Stash 客户端脚本的远端 CDN 基址。 */
 const STASH_SCRIPTS_BASE = `${CDN_URL}/gh/suichyan/override-rules@main/stash`;
 
-/** 关键站点连通性检测脚本 URL。 */
-const CONNECTIVITY_SCRIPT_URL = `${STASH_SCRIPTS_BASE}/tiles/connectivity.js`;
+/** 关键站点连通性检测脚本 URL（附带 ?v=2 触发 Stash 刷新本地 24h 脚本缓存）。 */
+const CONNECTIVITY_SCRIPT_URL = `${STASH_SCRIPTS_BASE}/tiles/connectivity.js?v=2`;
 
 /** Koolson/Qure 纯白透明图标集（108x108 PNG，适配彩色卡片底色）。 */
 const QURE_WHITE = `${CDN_URL}/gh/Koolson/Qure@master/IconSet`;
