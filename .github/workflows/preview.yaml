@@ -7,6 +7,7 @@ name: Deploy Preview
     paths:
       - 'src/**'
       - 'scripts/**'
+      - 'stash/**'
       - '.github/workflows/preview.yaml'
 
 permissions:
@@ -122,3 +123,7 @@ jobs:
           # Force push the preview branch
           git remote add origin "https://${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
           git push -f -u origin preview
+
+      - name: Purge jsDelivr cache for Stash tiles
+        run: |
+          curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/stash/tiles/connectivity.js" || true

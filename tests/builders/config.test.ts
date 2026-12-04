@@ -511,7 +511,9 @@ describe("assembleConfig", () => {
         ] as const) {
             const provider: StashScriptProvider | undefined = scriptProviders[name];
             assert.ok(
-                provider?.url?.endsWith("/suichyan/override-rules@main/stash/tiles/connectivity.js")
+                provider?.url?.endsWith(
+                    "/suichyan/override-rules@main/stash/tiles/connectivity.js?v=2"
+                )
             );
             assert.equal(provider?.interval, 86400);
         }

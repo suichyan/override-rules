@@ -44,7 +44,8 @@ interface MockOutcome {
 }
 
 interface RunTileOptions {
-    argument?: string;
+    argument?: string | Record<string, unknown>;
+    scriptName?: string;
     responder: (call: ProbeCall) => MockOutcome;
     fastTimerDelay?: boolean;
 }
@@ -151,6 +152,9 @@ async function runTile(options: RunTileOptions): Promise<RunTileResult> {
         if (options.argument !== undefined) {
             sandbox.$argument = options.argument;
         }
+        if (options.scriptName !== undefined) {
+            sandbox.$script = { name: options.scriptName, type: "tile" };
+        }
 
         vm.createContext(sandbox);
         // 在 VM 沙箱中执行本仓库的 Stash 面板脚本以验证运行时行为，代码来源受控
@@ -255,6 +259,64 @@ describe("stash/tiles/connectivity.js - 单站点折叠面板模式", () => {
         assert.deepEqual(output, {
             content: "连接超时",
             backgroundColor: "#C94A4A",
+        });
+    });
+
+    it("未传 $argument 时按 $script.name 预设自动进入单站点折叠模式", async () => {
+        const expectedPresets = [
+            {
+                scriptName: "Connectivity-Baidu",
+                method: "head",
+                url: "https://www.baidu.com",
+            },
+            {
+                scriptName: "Connectivity-Cloudflare",
+                method: "get",
+                url: "https://cp.cloudflare.com/generate_204",
+            },
+            {
+                scriptName: "Connectivity-Google",
+                method: "get",
+                url: "https://www.google.com/generate_204",
+            },
+            {
+                scriptName: "Connectivity-GitHub",
+                method: "head",
+                url: "https://github.com",
+            },
+        ] as const;
+
+        for (const preset of expectedPresets) {
+            const { output, calls } = await runTile({
+                scriptName: preset.scriptName,
+                responder: () => ({ delayMs: 45, response: { status: 204 } }),
+            });
+
+            assert.equal(calls.length, 1);
+            assert.equal(calls[0].method, preset.method);
+            assert.equal(calls[0].request.url, preset.url);
+            assert.deepEqual(output, {
+                content: "45ms · 流畅",
+                backgroundColor: "#2E8B57",
+            });
+            assert.equal("title" in output, false);
+            assert.equal("icon" in output, false);
+            assert.equal("url" in output, false);
+        }
+    });
+
+    it("支持对象形式的 $argument 传参", async () => {
+        const { output, calls } = await runTile({
+            argument: { url: "https://github.com", method: "head", fast: 200 },
+            responder: () => ({ delayMs: 120, response: { status: 200 } }),
+        });
+
+        assert.equal(calls.length, 1);
+        assert.equal(calls[0].method, "head");
+        assert.equal(calls[0].request.url, "https://github.com");
+        assert.deepEqual(output, {
+            content: "120ms · 流畅",
+            backgroundColor: "#2E8B57",
         });
     });
 });

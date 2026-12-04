@@ -171,3 +171,4 @@ jobs:
           curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}/convert.min.js"
           curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/convert.min.js"
           curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@${{ env.VERSION }}/convert.min.js"
+          curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/stash/tiles/connectivity.js" || true

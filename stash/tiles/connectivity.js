@@ -43,6 +43,21 @@
         { name: "GitHub", url: "https://github.com", method: "head" },
     ];
 
+    const SITE_PRESETS = {
+        "connectivity-baidu": { name: "Baidu", url: "https://www.baidu.com", method: "head" },
+        "connectivity-cloudflare": {
+            name: "Cloudflare",
+            url: "https://cp.cloudflare.com/generate_204",
+            method: "get",
+        },
+        "connectivity-google": {
+            name: "Google",
+            url: "https://www.google.com/generate_204",
+            method: "get",
+        },
+        "connectivity-github": { name: "GitHub", url: "https://github.com", method: "head" },
+    };
+
     function safeDecode(value) {
         try {
             return decodeURIComponent(value);
@@ -51,8 +66,21 @@
         }
     }
 
+    function parseArgumentObject(rawArgument, params) {
+        for (const key of Object.keys(rawArgument)) {
+            const val = rawArgument[key];
+            if (val !== undefined && val !== null) {
+                params[key] = String(val).trim();
+            }
+        }
+        return params;
+    }
+
     function parseRawArgument(rawArgument) {
         const params = Object.create(null);
+        if (rawArgument && typeof rawArgument === "object" && !Array.isArray(rawArgument)) {
+            return parseArgumentObject(rawArgument, params);
+        }
         if (typeof rawArgument !== "string" || !rawArgument.trim()) {
             return params;
         }
@@ -69,6 +97,14 @@
         }
 
         return params;
+    }
+
+    function resolveScriptPreset() {
+        if (typeof $script !== "object" || $script === null || typeof $script.name !== "string") {
+            return null;
+        }
+        const key = $script.name.trim().toLowerCase();
+        return Object.prototype.hasOwnProperty.call(SITE_PRESETS, key) ? SITE_PRESETS[key] : null;
     }
 
     function parseTimeoutSec(rawValue) {
@@ -126,7 +162,7 @@
     }
 
     function parseOptions() {
-        const rawArgument = typeof $argument === "string" ? $argument : "";
+        const rawArgument = typeof $argument !== "undefined" ? $argument : "";
         const params = parseRawArgument(rawArgument);
         const timeoutSec = parseTimeoutSec(params.timeout);
         const parsedFastMs = parseFastMs(params.fast);
@@ -147,6 +183,23 @@
                     name: title,
                     url: params.url,
                     method: normalizeMethod(params.method),
+                },
+            };
+        }
+
+        const preset = resolveScriptPreset();
+        if (preset) {
+            const title = params.title || "";
+            return {
+                mode: "single",
+                title,
+                timeoutSec,
+                fastMs,
+                slowMs,
+                site: {
+                    name: title,
+                    url: preset.url,
+                    method: params.method ? normalizeMethod(params.method) : preset.method,
                 },
             };
         }
