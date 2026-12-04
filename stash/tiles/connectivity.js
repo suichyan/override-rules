@@ -1,14 +1,17 @@
 /**
  * Stash 面板脚本：关键站点连通性与延迟检测。
  *
- * 通过 Stash `$httpClient` 并发探测国内直连基线与常用海外服务，
- * 按结果动态更新面板标题、内容、SF Symbols 图标与背景颜色。
+ * 通过 Stash `$httpClient` 探测指定站点或默认站点列表，
+ * 支持单站点折叠面板模式（通过 `$argument` 传入 `url`）以及多站点聚合模式。
  *
  * 可选 `$argument` 参数（以 `&` 分隔）：
- * - title: 自定义面板标题（默认 "站点连通性"）
+ * - url: 单站点探测 URL（传入合法 http/https 地址时启用单站点模式，保留面板图标与跳转链接）
+ * - method: 单站点请求方法，支持 head / get（默认 head）
+ * - title: 自定义面板标题（单站点模式下为空时不覆盖 YAML 中的标题）
  * - timeout: 单次请求超时时间，单位秒，范围 1~15（默认 5）
- * - slow: 慢响应告警阈值，单位毫秒，最小 50（默认 1000）
- * - sites: 自定义站点列表，逗号分隔，每项格式为 `名称|URL` 或 `名称|URL|method`
+ * - fast: 流畅响应阈值，单位毫秒，最小 10（默认 300）
+ * - slow: 慢响应告警阈值，单位毫秒，不小于 fast 与 50（默认 1000）
+ * - sites: 多站点模式自定义站点列表，逗号分隔，每项格式为 `名称|URL` 或 `名称|URL|method`
  */
 
 (() => {
@@ -16,16 +19,19 @@
 
     const DEFAULT_TITLE = "站点连通性";
     const DEFAULT_TIMEOUT_SEC = 5;
+    const DEFAULT_FAST_MS = 300;
     const DEFAULT_SLOW_MS = 1000;
+    const HTTP_URL_REGEX = /^https?:\/\//i;
 
     const COLORS = {
-        ok: "#16A34A",
-        warn: "#D97706",
-        fail: "#DC2626",
+        fast: "#2E8B57",
+        normal: "#3A7CA5",
+        slow: "#D49017",
+        fail: "#C94A4A",
     };
 
     const ICONS = {
-        ok: "checkmark.circle.fill",
+        ok: "network.badge.shield.half.filled",
         warn: "exclamationmark.triangle.fill",
         fail: "xmark.circle.fill",
     };
@@ -72,11 +78,22 @@
         return Math.min(15, Math.max(1, parsed));
     }
 
-    function parseSlowMs(rawValue) {
-        if (!rawValue) return DEFAULT_SLOW_MS;
+    function parseFastMs(rawValue) {
+        if (!rawValue) return DEFAULT_FAST_MS;
         const parsed = Number(rawValue);
-        if (!Number.isFinite(parsed) || parsed < 50) return DEFAULT_SLOW_MS;
+        if (!Number.isFinite(parsed) || parsed < 10) return DEFAULT_FAST_MS;
         return parsed;
+    }
+
+    function parseSlowMs(rawValue, minSlow, fallback) {
+        if (!rawValue) return fallback;
+        const parsed = Number(rawValue);
+        if (!Number.isFinite(parsed) || parsed < minSlow) return fallback;
+        return parsed;
+    }
+
+    function normalizeMethod(rawMethod) {
+        return (rawMethod ?? "head").trim().toLowerCase() === "get" ? "get" : "head";
     }
 
     function parseSingleSite(rawEntry) {
@@ -85,10 +102,9 @@
 
         const name = parts[0].trim();
         const url = parts[1].trim();
-        const rawMethod = (parts[2] ?? "head").trim().toLowerCase();
-        const method = rawMethod === "get" ? "get" : "head";
+        const method = normalizeMethod(parts[2]);
 
-        if (!name || !/^https?:\/\//i.test(url)) {
+        if (!name || !HTTP_URL_REGEX.test(url)) {
             return null;
         }
 
@@ -112,19 +128,43 @@
     function parseOptions() {
         const rawArgument = typeof $argument === "string" ? $argument : "";
         const params = parseRawArgument(rawArgument);
-        const title = params.title || DEFAULT_TITLE;
+        const timeoutSec = parseTimeoutSec(params.timeout);
+        const parsedFastMs = parseFastMs(params.fast);
+        const minSlow = params.fast ? Math.max(50, parsedFastMs) : 50;
+        const slowFallback = Math.max(DEFAULT_SLOW_MS, parsedFastMs);
+        const slowMs = parseSlowMs(params.slow, minSlow, slowFallback);
+        const fastMs = Math.min(parsedFastMs, slowMs);
+
+        if (params.url && HTTP_URL_REGEX.test(params.url)) {
+            const title = params.title || "";
+            return {
+                mode: "single",
+                title,
+                timeoutSec,
+                fastMs,
+                slowMs,
+                site: {
+                    name: title,
+                    url: params.url,
+                    method: normalizeMethod(params.method),
+                },
+            };
+        }
 
         return {
-            title,
-            timeoutSec: parseTimeoutSec(params.timeout),
-            slowMs: parseSlowMs(params.slow),
+            mode: "multi",
+            title: params.title || DEFAULT_TITLE,
+            timeoutSec,
+            fastMs,
+            slowMs,
             sites: parseSites(params.sites),
         };
     }
 
     function classifyError(error) {
         const message = typeof error === "string" ? error : String(error ?? "");
-        return /timeout|timed?\s*out|超时/i.test(message) ? "超时" : "失败";
+        const kind = /timeout|timed?\s*out|超时/i.test(message) ? "timeout" : "error";
+        return { ok: false, kind, latency: null, status: 0 };
     }
 
     function classifyHttpResponse(response, latency) {
@@ -135,13 +175,14 @@
         const status = Number(rawStatus);
 
         if (status >= 200 && status < 400) {
-            return { ok: true, latency, detail: `${latency}ms` };
+            return { ok: true, kind: "ok", latency, status };
         }
 
         return {
             ok: false,
+            kind: status > 0 ? "http" : "invalid",
             latency: null,
-            detail: status > 0 ? `HTTP ${status}` : "异常",
+            status,
         };
     }
 
@@ -167,14 +208,14 @@
 
         guardTimer = setTimeout(
             () => {
-                finish({ ok: false, latency: null, detail: "超时" });
+                finish({ ok: false, kind: "timeout", latency: null, status: 0 });
             },
             (timeoutSec + 2) * 1000
         );
 
         const onResponse = (error, response) => {
             if (error) {
-                finish({ ok: false, latency: null, detail: classifyError(error) });
+                finish(classifyError(error));
                 return;
             }
             const latency = Math.max(0, Date.now() - startedAt);
@@ -188,7 +229,7 @@
                 $httpClient.head(request, onResponse);
             }
         } catch {
-            finish({ ok: false, latency: null, detail: "失败" });
+            finish({ ok: false, kind: "error", latency: null, status: 0 });
         }
     }
 
@@ -198,8 +239,59 @@
         });
     }
 
-    function buildTileResult(results, options) {
-        const content = results.map((item) => `${item.name}: ${item.detail}`).join("\n");
+    function formatSingleFailure(result) {
+        if (result.kind === "timeout") return "连接超时";
+        if (result.kind === "http") return `HTTP ${result.status}`;
+        if (result.kind === "invalid") return "响应异常";
+        return "连接失败";
+    }
+
+    function buildSingleTileResult(result, options) {
+        const titlePatch = options.title ? { title: options.title } : {};
+
+        if (!result.ok) {
+            return {
+                ...titlePatch,
+                content: formatSingleFailure(result),
+                backgroundColor: COLORS.fail,
+            };
+        }
+
+        if (result.latency < options.fastMs) {
+            return {
+                ...titlePatch,
+                content: `${result.latency}ms · 流畅`,
+                backgroundColor: COLORS.fast,
+            };
+        }
+
+        if (result.latency < options.slowMs) {
+            return {
+                ...titlePatch,
+                content: `${result.latency}ms · 正常`,
+                backgroundColor: COLORS.normal,
+            };
+        }
+
+        return {
+            ...titlePatch,
+            content: `${result.latency}ms · 较慢`,
+            backgroundColor: COLORS.slow,
+        };
+    }
+
+    function formatMultiDetail(result) {
+        if (result.ok) return `${result.latency}ms`;
+        if (result.kind === "timeout") return "超时";
+        if (result.kind === "http") return `HTTP ${result.status}`;
+        if (result.kind === "invalid") return "异常";
+        return "失败";
+    }
+
+    function buildMultiTileResult(results, options) {
+        const content = results
+            .map((item) => `${item.name}: ${formatMultiDetail(item)}`)
+            .join("\n");
         const okResults = results.filter((item) => item.ok);
         const okCount = okResults.length;
 
@@ -217,7 +309,7 @@
                 title: `${options.title} (${okCount}/${results.length})`,
                 content,
                 icon: ICONS.warn,
-                backgroundColor: COLORS.warn,
+                backgroundColor: COLORS.slow,
             };
         }
 
@@ -227,7 +319,7 @@
                 title: `${options.title} · 较慢`,
                 content,
                 icon: ICONS.warn,
-                backgroundColor: COLORS.warn,
+                backgroundColor: COLORS.slow,
             };
         }
 
@@ -235,21 +327,36 @@
             title: options.title,
             content,
             icon: ICONS.ok,
-            backgroundColor: COLORS.ok,
+            backgroundColor: COLORS.fast,
         };
     }
 
     const options = parseOptions();
-    Promise.all(options.sites.map((site) => probeSite(site, options.timeoutSec)))
-        .then((results) => {
-            $done(buildTileResult(results, options));
-        })
-        .catch(() => {
-            $done({
-                title: `${options.title} · 异常`,
-                content: "检测脚本执行失败",
-                icon: ICONS.fail,
-                backgroundColor: COLORS.fail,
+
+    if (options.mode === "single") {
+        probeSite(options.site, options.timeoutSec)
+            .then((result) => {
+                $done(buildSingleTileResult(result, options));
+            })
+            .catch(() => {
+                $done({
+                    ...(options.title ? { title: options.title } : {}),
+                    content: "脚本异常",
+                    backgroundColor: COLORS.fail,
+                });
             });
-        });
+    } else {
+        Promise.all(options.sites.map((site) => probeSite(site, options.timeoutSec)))
+            .then((results) => {
+                $done(buildMultiTileResult(results, options));
+            })
+            .catch(() => {
+                $done({
+                    title: `${options.title} · 异常`,
+                    content: "检测脚本执行失败",
+                    icon: ICONS.fail,
+                    backgroundColor: COLORS.fail,
+                });
+            });
+    }
 })();

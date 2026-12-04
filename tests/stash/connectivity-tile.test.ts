@@ -140,7 +140,7 @@ async function runTile(options: RunTileOptions): Promise<RunTileResult> {
                     clearTimeout(timer);
                 }
                 resolve({
-                    output: result,
+                    output: { ...result },
                     calls,
                     guardDelays,
                     activeTimersCount: activeTimers.size,
@@ -159,8 +159,108 @@ async function runTile(options: RunTileOptions): Promise<RunTileResult> {
     });
 }
 
-describe("stash/tiles/connectivity.js", () => {
-    it("默认 4 站点全部快速响应时输出绿色正常状态并校验请求参数", async () => {
+describe("stash/tiles/connectivity.js - 单站点折叠面板模式", () => {
+    it("流畅响应（< 300ms）时返回翡翠绿并保留原有图标、标题与跳转链接", async () => {
+        const { output, calls, activeTimersCount } = await runTile({
+            argument: "url=https://www.baidu.com&method=head",
+            responder: () => ({ delayMs: 25, response: { status: 200 } }),
+        });
+
+        assert.equal(calls.length, 1);
+        assert.equal(calls[0].method, "head");
+        assert.equal(calls[0].request.url, "https://www.baidu.com");
+        assert.equal(calls[0].request.timeout, 5);
+        assert.equal(calls[0].request["auto-cookie"], false);
+        assert.equal(calls[0].request["auto-redirect"], false);
+        assert.equal(activeTimersCount, 0);
+        assert.deepEqual(output, {
+            content: "25ms · 流畅",
+            backgroundColor: "#2E8B57",
+        });
+        assert.equal("icon" in output, false);
+        assert.equal("title" in output, false);
+        assert.equal("url" in output, false);
+    });
+
+    it("正常响应（300~999ms）时返回钢青蓝与 GET 请求参数", async () => {
+        const { output, calls } = await runTile({
+            argument: "url=https://www.google.com/generate_204&method=get",
+            responder: () => ({ delayMs: 420, response: { status: 204 } }),
+        });
+
+        assert.equal(calls[0].method, "get");
+        assert.equal(calls[0].request.url, "https://www.google.com/generate_204");
+        assert.deepEqual(output, {
+            content: "420ms · 正常",
+            backgroundColor: "#3A7CA5",
+        });
+    });
+
+    it("慢响应（>= 1000ms）时返回暖琥珀告警", async () => {
+        const { output } = await runTile({
+            argument: "url=https://github.com&method=head",
+            responder: () => ({ delayMs: 1200, response: { statusCode: 200 } }),
+        });
+
+        assert.deepEqual(output, {
+            content: "1200ms · 较慢",
+            backgroundColor: "#D49017",
+        });
+    });
+
+    it("超时、网络失败、非 2xx/3xx 状态码与异常响应时输出对应中文状态与深红底色", async () => {
+        const cases: Array<{ outcome: MockOutcome; expectedContent: string }> = [
+            { outcome: { error: "Request timed out" }, expectedContent: "连接超时" },
+            { outcome: { error: "network unreachable" }, expectedContent: "连接失败" },
+            { outcome: { response: { status: 403 } }, expectedContent: "HTTP 403" },
+            { outcome: { response: null }, expectedContent: "响应异常" },
+            { outcome: { throwSync: new Error("bridge error") }, expectedContent: "连接失败" },
+        ];
+
+        for (const testCase of cases) {
+            const { output } = await runTile({
+                argument: "url=https://cp.cloudflare.com/generate_204&method=get",
+                responder: () => testCase.outcome,
+            });
+            assert.deepEqual(output, {
+                content: testCase.expectedContent,
+                backgroundColor: "#C94A4A",
+            });
+        }
+    });
+
+    it("显式传入 title、fast、slow、timeout 时应用自定义阈值并在输出中包含标题", async () => {
+        const { output, calls } = await runTile({
+            argument: "title=自定义节点&url=https://github.com&timeout=2&fast=100&slow=500",
+            responder: () => ({ delayMs: 180, response: { status: 200 } }),
+        });
+
+        assert.equal(calls[0].method, "head");
+        assert.equal(calls[0].request.timeout, 2);
+        assert.deepEqual(output, {
+            title: "自定义节点",
+            content: "180ms · 正常",
+            backgroundColor: "#3A7CA5",
+        });
+    });
+
+    it("单站点模式下底层请求无回调时触发防御性定时器超时兜底", async () => {
+        const { output, guardDelays } = await runTile({
+            argument: "url=https://github.com",
+            fastTimerDelay: true,
+            responder: () => ({ hang: true }),
+        });
+
+        assert.deepEqual(guardDelays, [7000]);
+        assert.deepEqual(output, {
+            content: "连接超时",
+            backgroundColor: "#C94A4A",
+        });
+    });
+});
+
+describe("stash/tiles/connectivity.js - 多站点聚合兼容模式", () => {
+    it("默认 4 站点全部快速响应时输出翡翠绿与 SF Symbol 图标", async () => {
         const latencies: Record<string, number> = {
             "https://www.baidu.com": 25,
             "https://cp.cloudflare.com/generate_204": 40,
@@ -185,23 +285,17 @@ describe("stash/tiles/connectivity.js", () => {
                 ["head", "https://github.com"],
             ]
         );
-        for (const call of calls) {
-            assert.equal(call.request.timeout, 5);
-            assert.equal(call.request["auto-cookie"], false);
-            assert.equal(call.request["auto-redirect"], false);
-        }
-
         assert.equal(activeTimersCount, 0);
         assert.equal(output.title, "站点连通性");
-        assert.equal(output.icon, "checkmark.circle.fill");
-        assert.equal(output.backgroundColor, "#16A34A");
+        assert.equal(output.icon, "network.badge.shield.half.filled");
+        assert.equal(output.backgroundColor, "#2E8B57");
         assert.equal(
             output.content,
             ["Baidu: 25ms", "Cloudflare: 65ms", "Google: 145ms", "GitHub: 255ms"].join("\n")
         );
     });
 
-    it("全部连通但存在高于阈值的慢响应时输出琥珀色较慢告警", async () => {
+    it("全部连通但存在高于阈值的慢响应时输出暖琥珀较慢告警", async () => {
         const { output } = await runTile({
             responder: (call) => ({
                 delayMs: call.request.url.includes("github.com") ? 1050 : 20,
@@ -211,7 +305,7 @@ describe("stash/tiles/connectivity.js", () => {
 
         assert.equal(output.title, "站点连通性 · 较慢");
         assert.equal(output.icon, "exclamationmark.triangle.fill");
-        assert.equal(output.backgroundColor, "#D97706");
+        assert.equal(output.backgroundColor, "#D49017");
         assert.match(output.content ?? "", /GitHub: \d+ms/);
     });
 
@@ -233,14 +327,14 @@ describe("stash/tiles/connectivity.js", () => {
 
         assert.equal(output.title, "站点连通性 (2/4)");
         assert.equal(output.icon, "exclamationmark.triangle.fill");
-        assert.equal(output.backgroundColor, "#D97706");
+        assert.equal(output.backgroundColor, "#D49017");
         assert.equal(
             output.content,
             ["Baidu: 20ms", "Cloudflare: 50ms", "Google: 超时", "GitHub: HTTP 403"].join("\n")
         );
     });
 
-    it("全部站点失败时输出红色异常状态", async () => {
+    it("全部站点失败时输出深红异常状态", async () => {
         const { output } = await runTile({
             responder: (call) => {
                 if (call.request.url.includes("baidu.com")) {
@@ -258,14 +352,14 @@ describe("stash/tiles/connectivity.js", () => {
 
         assert.equal(output.title, "站点连通性 · 异常");
         assert.equal(output.icon, "xmark.circle.fill");
-        assert.equal(output.backgroundColor, "#DC2626");
+        assert.equal(output.backgroundColor, "#C94A4A");
         assert.equal(
             output.content,
             ["Baidu: 超时", "Cloudflare: 失败", "Google: HTTP 502", "GitHub: 失败"].join("\n")
         );
     });
 
-    it("支持通过 $argument 自定义标题、超时、慢阈值与站点列表并过滤非法条目", async () => {
+    it("支持通过 $argument 自定义 sites 列表并过滤非法条目", async () => {
         const { output, calls } = await runTile({
             argument:
                 "title=自定义检测&timeout=2&slow=100&sites=API|https://example.com/health?v=1,Bad|ftp://example.com,OpenAI|https://chatgpt.com|GET,NoUrl",
@@ -285,11 +379,11 @@ describe("stash/tiles/connectivity.js", () => {
         );
         assert.equal(output.title, "自定义检测 · 较慢");
         assert.equal(output.icon, "exclamationmark.triangle.fill");
-        assert.equal(output.backgroundColor, "#D97706");
+        assert.equal(output.backgroundColor, "#D49017");
         assert.equal(output.content, ["API: 30ms", "OpenAI: 150ms"].join("\n"));
     });
 
-    it("底层请求无回调时触发防御性定时器超时兜底", async () => {
+    it("多站点模式下底层请求无回调时触发防御性定时器超时兜底", async () => {
         const { output, guardDelays } = await runTile({
             fastTimerDelay: true,
             responder: () => ({ hang: true }),
@@ -298,7 +392,7 @@ describe("stash/tiles/connectivity.js", () => {
         assert.deepEqual(guardDelays, [7000, 7000, 7000, 7000]);
         assert.equal(output.title, "站点连通性 · 异常");
         assert.equal(output.icon, "xmark.circle.fill");
-        assert.equal(output.backgroundColor, "#DC2626");
+        assert.equal(output.backgroundColor, "#C94A4A");
         assert.equal(
             output.content,
             ["Baidu: 超时", "Cloudflare: 超时", "Google: 超时", "GitHub: 超时"].join("\n")

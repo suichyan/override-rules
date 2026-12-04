@@ -77,7 +77,7 @@ flowchart TD
 | `src/catalog/service-groups.ts` | 服务代理组的声明式目录 | `serviceGroups` |
 | `src/catalog/rule-sets.ts` | Rule Provider 注册表（强类型键） | `ruleSets`, `RuleSetKey`, `ruleSet()` |
 | `src/catalog/stash-tiles.ts` | Stash 面板与脚本源注册表（强类型绑定） | `STASH_TILES`, `STASH_SCRIPT_PROVIDERS` |
-| `stash/tiles/connectivity.js` | Stash 首页关键站点连通性与延迟检测面板脚本 | — |
+| `stash/tiles/connectivity.js` | Stash 关键站点连通性与延迟检测面板脚本（支持单站点折叠卡片与多站点模式） | — |
 | `src/analysis/classify.ts` | 节点多维度分类 | `analyzeNodes()` |
 | `src/analysis/active-countries.ts` | 地区阈值过滤与权重排序 | `getActiveCountryNames()` |
 | `src/domain/proxy-group.ts` | 代理组构造工厂（字段顺序与空候选兜底集中管理） | `buildGroupByType()`, `selectGroup()`, `fallbackGroup()` |
@@ -162,7 +162,7 @@ flowchart TD
 
 脚本保留上游 `proxies` 与 `hosts`，而 DNS 配置完全由脚本接管（不继承上游订阅的 DNS 字段，避免上游堆叠冗余服务器或异常参数污染客户端）：
 
-- **客户端差异化**：普通 Mihomo 环境采用国内外分流防泄露 DNS——`default-nameserver` 使用纯 IP 加密 DoH（`https://223.5.5.5/dns-query`、`https://1.12.12.12/dns-query`），默认 `nameserver` 使用经「选择代理」出站的境外纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），`proxy-server-nameserver`、`direct-nameserver` 及 `nameserver-policy["geosite:cn,private"]` 使用国内 DoH（`doh.pub`、`dns.alidns.com`）并开启 `prefer-h3` 与 `direct-nameserver-follow-policy: true`；检测到 Stash UA（`isStash: true`）时切换为轻量化传统 UDP DNS（`nameserver` 与 `proxy-server-nameserver` 均使用 `223.5.5.5`、`119.29.29.29`，并通过 `nameserver-policy` 将 `+.in-addr.arpa` / `+.ip6.arpa` 本地返回 `rcode://name_error`，省略 `default-nameserver` 与 `ipv6` 由 Stash 按网络自动判定），同时注入仅针对 Stash 的首页站点连通性面板 `tiles` 与 `script-providers`（指向 `stash/tiles/connectivity.js`，非 Stash 客户端不输出该配置）；Stash 模式还将内网规则改为 `GEOIP,LAN,DIRECT,no-resolve`，不再生成「广告拦截」策略组而对广告规则直接使用 `REJECT,pre-matching,no-track`，原生保留 `domain` 类型 `.mrs` 去广告规则集并内联极小的 `AdditionalFilter`/`SteamFix` 规则，将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`（开启 `quic=true` 时自动为带 `udp: true` 且未显式配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`），同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段。
+- **客户端差异化**：普通 Mihomo 环境采用国内外分流防泄露 DNS——`default-nameserver` 使用纯 IP 加密 DoH（`https://223.5.5.5/dns-query`、`https://1.12.12.12/dns-query`），默认 `nameserver` 使用经「选择代理」出站的境外纯 IP DoT（`tls://1.1.1.1#选择代理`、`tls://8.8.8.8#选择代理`），`proxy-server-nameserver`、`direct-nameserver` 及 `nameserver-policy["geosite:cn,private"]` 使用国内 DoH（`doh.pub`、`dns.alidns.com`）并开启 `prefer-h3` 与 `direct-nameserver-follow-policy: true`；检测到 Stash UA（`isStash: true`）时切换为轻量化传统 UDP DNS（`nameserver` 与 `proxy-server-nameserver` 均使用 `223.5.5.5`、`119.29.29.29`，并通过 `nameserver-policy` 将 `+.in-addr.arpa` / `+.ip6.arpa` 本地返回 `rcode://name_error`，省略 `default-nameserver` 与 `ipv6` 由 Stash 按网络自动判定），同时注入仅针对 Stash 的 4 张关键站点连通性折叠面板（`Baidu`、`Cloudflare`、`Google`、`GitHub`，`collapsed: true`，共用 `stash/tiles/connectivity.js` 并通过 `argument` 传入各站点探测参数，非 Stash 客户端不输出该配置）；Stash 模式还将内网规则改为 `GEOIP,LAN,DIRECT,no-resolve`，不再生成「广告拦截」策略组而对广告规则直接使用 `REJECT,pre-matching,no-track`，原生保留 `domain` 类型 `.mrs` 去广告规则集并内联极小的 `AdditionalFilter`/`SteamFix` 规则，将 QUIC 拦截改为 `script.shortcuts.quic` + `SCRIPT,quic,REJECT-DROP,no-track`（开启 `quic=true` 时自动为带 `udp: true` 且未显式配置 `block-quic` 的非 Tailscale 节点补充 `block-quic: false`），同时省略 `sniffer`/`tun`/`geodata-mode`/`geox-url`/`GLOBAL` 等 Mihomo 专属字段。
 
 ### YAML Generator 的参数
 
