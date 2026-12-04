@@ -13,7 +13,7 @@ import { PROXY_GROUPS } from "../../src/catalog/group-names";
 import { LOW_COST_EXCLUDE_PATTERN } from "../../src/catalog/low-cost";
 import { ruleSets } from "../../src/catalog/rule-sets";
 import { STASH_SCRIPT_PROVIDERS, STASH_TILES } from "../../src/catalog/stash-tiles";
-import type { ClashConfig } from "../../src/types/clash";
+import type { ClashConfig, StashScriptProvider } from "../../src/types/clash";
 import type { ProxyGroup } from "../../src/types/proxy";
 import type { ScriptArgs } from "../../src/types/args";
 
@@ -481,19 +481,40 @@ describe("assembleConfig", () => {
         assert.equal("SteamFix" in providers, false);
 
         assert.deepEqual(result.tiles, [...STASH_TILES]);
-        assert.equal(result.tiles?.[0]?.name, "site-connectivity");
-        assert.equal(result.tiles?.[0]?.interval, 600);
-        assert.equal(result.tiles?.[0]?.title, "站点连通性");
-        assert.equal(result.tiles?.[0]?.content, "正在检测...");
-        assert.equal(result.tiles?.[0]?.icon, "network");
-        assert.equal(result.tiles?.[0]?.backgroundColor, "#2563EB");
-
-        assert.deepEqual(result["script-providers"], STASH_SCRIPT_PROVIDERS);
-        const siteProvider = result["script-providers"]?.["site-connectivity"];
-        assert.ok(
-            siteProvider?.url?.endsWith("/suichyan/override-rules@main/stash/tiles/connectivity.js")
+        assert.equal(result.tiles?.length, 4);
+        assert.deepEqual(
+            result.tiles?.map((tile) => tile.name),
+            [
+                "Connectivity-Baidu",
+                "Connectivity-Cloudflare",
+                "Connectivity-Google",
+                "Connectivity-GitHub",
+            ]
         );
-        assert.equal(siteProvider?.interval, 86400);
+        for (const tile of result.tiles ?? []) {
+            assert.equal(tile.collapsed, true);
+            assert.equal(tile.interval, 600);
+            assert.equal(tile.backgroundColor, "#663399");
+            assert.ok(tile.icon?.startsWith("https://"));
+            assert.ok(tile.url?.startsWith("https://"));
+            assert.ok(tile.argument?.includes("url=https://"));
+        }
+
+        const scriptProviders: Record<string, StashScriptProvider> =
+            result["script-providers"] ?? {};
+        assert.deepEqual(scriptProviders, STASH_SCRIPT_PROVIDERS);
+        for (const name of [
+            "Connectivity-Baidu",
+            "Connectivity-Cloudflare",
+            "Connectivity-Google",
+            "Connectivity-GitHub",
+        ] as const) {
+            const provider: StashScriptProvider | undefined = scriptProviders[name];
+            assert.ok(
+                provider?.url?.endsWith("/suichyan/override-rules@main/stash/tiles/connectivity.js")
+            );
+            assert.equal(provider?.interval, 86400);
+        }
 
         const withQuic = run({ quic: "true" }, CONFIG, stashOpt);
         assert.equal(withQuic.script, undefined);
@@ -504,11 +525,11 @@ describe("assembleConfig", () => {
         if (withQuic.tiles?.[0]) {
             withQuic.tiles[0].title = "mutated";
         }
-        if (withQuic["script-providers"]?.["site-connectivity"]) {
-            withQuic["script-providers"]["site-connectivity"].interval = 1;
+        if (withQuic["script-providers"]?.["Connectivity-Baidu"]) {
+            withQuic["script-providers"]["Connectivity-Baidu"].interval = 1;
         }
-        assert.equal(STASH_TILES[0].title, "站点连通性");
-        assert.equal(STASH_SCRIPT_PROVIDERS["site-connectivity"].interval, 86400);
+        assert.equal(STASH_TILES[0].title, "Baidu");
+        assert.equal(STASH_SCRIPT_PROVIDERS["Connectivity-Baidu"].interval, 86400);
 
         // 显式传入 full=true 时强制输出完整配置，不被 Stash UA 略过。
         const withFull = run({ full: "true" }, CONFIG, stashOpt);
@@ -594,8 +615,10 @@ describe("assembleConfig", () => {
         assert.equal(result.script?.shortcuts?.quic, "network == 'udp' and dst_port == 443");
         assert.deepEqual([...(result.dns?.nameserver ?? [])], ["223.5.5.5", "119.29.29.29"]);
         assert.equal("sniffer" in result, false);
-        assert.equal(result.tiles?.[0]?.name, "site-connectivity");
-        assert.ok(result["script-providers"]?.["site-connectivity"]?.url);
+        assert.equal(result.tiles?.length, 4);
+        assert.equal(result.tiles?.[0]?.name, "Connectivity-Baidu");
+        assert.equal(result.tiles?.[0]?.collapsed, true);
+        assert.ok(result["script-providers"]?.["Connectivity-Baidu"]?.url);
     });
 
     it("adblock=0 时 rule-providers 不包含广告规则集", () => {
