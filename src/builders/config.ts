@@ -5,6 +5,7 @@
 import { PROXY_GROUPS } from "../catalog/group-names";
 import { ICONS } from "../catalog/icons";
 import { adblockAlternatives, ruleSets } from "../catalog/rule-sets";
+import { STASH_SCRIPT_PROVIDERS, STASH_TILES } from "../catalog/stash-tiles";
 import { buildDns } from "./dns";
 import { buildFullConfig } from "./full-config";
 import { geoxUrl } from "./geox";
@@ -46,6 +47,17 @@ function buildStashScript(flags: FeatureFlags): Partial<ClashConfig> {
                 quic: "network == 'udp' and dst_port == 443",
             },
         },
+    };
+}
+
+/** 为 Stash 客户端构造首页 `tiles` 与对应的 `script-providers`。 */
+function buildStashTiles(flags: FeatureFlags): Partial<ClashConfig> {
+    if (!flags.isStash) return {};
+    return {
+        tiles: STASH_TILES.map((tile) => ({ ...tile })),
+        "script-providers": Object.fromEntries(
+            Object.entries(STASH_SCRIPT_PROVIDERS).map(([key, provider]) => [key, { ...provider }])
+        ),
     };
 }
 
@@ -155,6 +167,7 @@ export function assembleConfig(
             ipv6Enabled: flags.ipv6Enabled,
             isStash: flags.isStash,
         }),
+        ...buildStashTiles(flags),
         ...buildMihomoRuntimeFields(flags, nodes.hasTailscale),
     };
 }

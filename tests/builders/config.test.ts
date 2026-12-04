@@ -12,6 +12,7 @@ import { HIGH_MULTIPLIER_EXCLUDE_PATTERN } from "../../src/catalog/countries";
 import { PROXY_GROUPS } from "../../src/catalog/group-names";
 import { LOW_COST_EXCLUDE_PATTERN } from "../../src/catalog/low-cost";
 import { ruleSets } from "../../src/catalog/rule-sets";
+import { STASH_SCRIPT_PROVIDERS, STASH_TILES } from "../../src/catalog/stash-tiles";
 import type { ClashConfig } from "../../src/types/clash";
 import type { ProxyGroup } from "../../src/types/proxy";
 import type { ScriptArgs } from "../../src/types/args";
@@ -391,6 +392,8 @@ describe("assembleConfig", () => {
         assert.ok(result.sniffer);
         assert.ok(result.tun);
         assert.equal(result.script, undefined);
+        assert.equal("tiles" in result, false);
+        assert.equal("script-providers" in result, false);
     });
 
     it("grouptype=3 / smart 与 Stash UA 将地区组和低倍率组切换为 smart，其他组保持不变", () => {
@@ -477,9 +480,35 @@ describe("assembleConfig", () => {
         assert.equal("AdditionalFilter" in providers, false);
         assert.equal("SteamFix" in providers, false);
 
+        assert.deepEqual(result.tiles, [...STASH_TILES]);
+        assert.equal(result.tiles?.[0]?.name, "site-connectivity");
+        assert.equal(result.tiles?.[0]?.interval, 600);
+        assert.equal(result.tiles?.[0]?.title, "站点连通性");
+        assert.equal(result.tiles?.[0]?.content, "正在检测...");
+        assert.equal(result.tiles?.[0]?.icon, "network");
+        assert.equal(result.tiles?.[0]?.backgroundColor, "#2563EB");
+
+        assert.deepEqual(result["script-providers"], STASH_SCRIPT_PROVIDERS);
+        const siteProvider = result["script-providers"]?.["site-connectivity"];
+        assert.ok(
+            siteProvider?.url?.endsWith("/suichyan/override-rules@main/stash/tiles/connectivity.js")
+        );
+        assert.equal(siteProvider?.interval, 86400);
+
         const withQuic = run({ quic: "true" }, CONFIG, stashOpt);
         assert.equal(withQuic.script, undefined);
         assert.ok(!withQuic.rules?.includes("SCRIPT,quic,REJECT-DROP,no-track"));
+        assert.deepEqual(withQuic.tiles, [...STASH_TILES]);
+        assert.deepEqual(withQuic["script-providers"], STASH_SCRIPT_PROVIDERS);
+
+        if (withQuic.tiles?.[0]) {
+            withQuic.tiles[0].title = "mutated";
+        }
+        if (withQuic["script-providers"]?.["site-connectivity"]) {
+            withQuic["script-providers"]["site-connectivity"].interval = 1;
+        }
+        assert.equal(STASH_TILES[0].title, "站点连通性");
+        assert.equal(STASH_SCRIPT_PROVIDERS["site-connectivity"].interval, 86400);
 
         // 显式传入 full=true 时强制输出完整配置，不被 Stash UA 略过。
         const withFull = run({ full: "true" }, CONFIG, stashOpt);
@@ -565,6 +594,8 @@ describe("assembleConfig", () => {
         assert.equal(result.script?.shortcuts?.quic, "network == 'udp' and dst_port == 443");
         assert.deepEqual([...(result.dns?.nameserver ?? [])], ["223.5.5.5", "119.29.29.29"]);
         assert.equal("sniffer" in result, false);
+        assert.equal(result.tiles?.[0]?.name, "site-connectivity");
+        assert.ok(result["script-providers"]?.["site-connectivity"]?.url);
     });
 
     it("adblock=0 时 rule-providers 不包含广告规则集", () => {
