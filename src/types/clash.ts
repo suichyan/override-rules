@@ -87,6 +87,28 @@ interface StashScriptConfig {
     shortcuts?: Record<string, string>;
 }
 
+/** Stash 首页 / 折叠面板（Tile）配置项。 */
+export interface StashTile {
+    name: string;
+    interval?: number;
+    title?: string;
+    content?: string;
+    icon?: string;
+    backgroundColor?: string;
+    url?: string;
+    argument?: string;
+    collapsed?: boolean;
+}
+
+/** Stash 外部脚本源（`script-providers`）配置项。 */
+export interface StashScriptProvider {
+    url?: string;
+    interval?: number;
+    path?: string;
+    headers?: Record<string, string | string[]>;
+    payload?: string;
+}
+
 export interface ClashConfig {
     proxies?: ProxyNode[];
     /** Clash 根级 hosts 映射。 */
@@ -98,6 +120,8 @@ export interface ClashConfig {
     sniffer?: SnifferConfig;
     tun?: TunConfig;
     script?: StashScriptConfig;
+    tiles?: StashTile[];
+    "script-providers"?: Record<string, StashScriptProvider>;
     "geodata-mode"?: boolean;
     "geox-url"?: GeoxUrl;
     "mixed-port"?: number;

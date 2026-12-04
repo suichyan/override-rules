@@ -16,9 +16,10 @@ export default [
         ignores: ["yamls/**", "convert.js", "convert.min.js", "node_modules/**"],
     },
 
-    // 主规则：应用于所有 JS 文件
+    // 主规则：应用于所有 Node / Sub-Store JS 文件（排除 Stash 客户端运行时脚本）
     {
         files: ["**/*.{js,mjs}"],
+        ignores: ["stash/**/*.js"],
         languageOptions: {
             ecmaVersion: 2026,
             sourceType: "module",
@@ -56,6 +57,41 @@ export default [
             // 禁止 var，使用 const/let
             "no-var": "error",
             // 优先使用 const
+            "prefer-const": ["warn", { destructuring: "all" }],
+        },
+    },
+
+    // Stash 客户端脚本规则（JavaScriptCore 经典脚本，无 Node.js 全局变量）
+    {
+        files: ["stash/**/*.js"],
+        languageOptions: {
+            ecmaVersion: 2022,
+            sourceType: "script",
+            globals: {
+                console: "readonly",
+                setTimeout: "readonly",
+                clearTimeout: "readonly",
+                $argument: "readonly",
+                $done: "readonly",
+                $environment: "readonly",
+                $httpAPI: "readonly",
+                $httpClient: "readonly",
+                $notification: "readonly",
+                $persistentStore: "readonly",
+                $script: "readonly",
+                $stash: "readonly",
+                $utils: "readonly",
+            },
+        },
+        rules: {
+            ...js.configs.recommended.rules,
+            "no-unused-vars": [
+                "warn",
+                { argsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+            ],
+            "no-console": "off",
+            eqeqeq: ["error", "always", { null: "ignore" }],
+            "no-var": "error",
             "prefer-const": ["warn", { destructuring: "all" }],
         },
     },
